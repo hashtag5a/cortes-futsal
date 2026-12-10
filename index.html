@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cortes futsal</title>
+<meta name="claude:search" content="Herramienta para grabar cortes de jugadas de fútbol sala mientras se ve el vídeo del partido: una tecla empieza a grabar y espacio para, con título editable. Cada proyecto tiene su carpeta con el vídeo completo y los cortes por jugada, un selector de cortes por proyectos y jugadas, e informes de scouting editables. Parecido a un software de videoanálisis deportivo.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: consola de videoanálisis, sobria y rápida, para usar con el partido corriendo
+   IDEA: la mesa del analista: pantalla grande, botonera de jugadas, archivo de cortes por carpetas
+   PICTURE: el propio vídeo con su barra de tiempo marcada y la botonera de colores debajo
+   COLOUR and TYPE: pista azul noche, naranja balón como acento, rojo de grabación; Barlow Condensed de marcador
+   LAYOUT: pestañas Proyectos / Analizar / Cortes / Informes / Ajustes; vídeo + lista a dos columnas, apila en móvil */
+:root{color-scheme:light dark;--bg:light-dark(#eef2f6,#0f141a);--pan:light-dark(#ffffff,#17202a);--pan2:light-dark(#e3e9f0,#1f2a36);--ink:light-dark(#0f1722,#e8eef5);--mut:light-dark(#566577,#93a3b5);--acc:#f26a21;--rec:#e03131;--ok:#2f9e44;--line:light-dark(#cfd8e2,#2a3746)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",sans-serif;margin:0;line-height:1.05}
+h1{font-size:28px}h2{font-size:21px}h3{font-size:18px}
+button,input,select{font:inherit;color:inherit}
+button{background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.big{font-size:18px;padding:12px 20px}
+input,select{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;font-size:16px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px max(2vw,12px);border-bottom:1px solid var(--line);background:var(--pan);position:sticky;top:0;z-index:5}
+header h1 span{color:var(--acc)}
+#curName{font-weight:600}
+#jobs{font-size:13px;color:var(--mut)}
+.tabs{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.tabs button[aria-selected=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{padding:12px max(2vw,12px)}
+.banner{background:light-dark(#fff4e6,#2b1d10);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:12px}
+.card+.card{margin-top:14px}
+.vwrap{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
+video{width:100%;height:100%;display:block}
+.empty{position:absolute;color:#aab;text-align:center;padding:20px}
+.recb{position:absolute;top:10px;left:10px;background:var(--rec);color:#fff;font-weight:700;padding:4px 10px;border-radius:6px;font-family:"Barlow Condensed";font-size:20px;display:flex;gap:8px;align-items:center}
+.recb::before{content:"";width:12px;height:12px;border-radius:50%;background:#fff;animation:bl 1s infinite}
+@keyframes bl{50%{opacity:.2}}
+@media(prefers-reduced-motion:reduce){.recb::before,.flash{animation:none!important}}
+.seek{position:relative;margin-top:10px;height:28px}
+.seek input{position:absolute;inset:0;width:100%;margin:0;padding:0;min-height:0;background:transparent;border:0;accent-color:var(--acc)}
+.marks{position:absolute;left:0;right:0;top:0;height:6px;pointer-events:none}
+.marks i{position:absolute;top:0;height:6px;border-radius:2px;background:var(--c);min-width:3px}
+.marks i.r{background:var(--rec);opacity:.7}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}
+.time{font-family:"Barlow Condensed";font-size:22px;font-variant-numeric:tabular-nums;margin-right:auto}
+.rate button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pad{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px}
+.pad button{display:flex;gap:8px;align-items:center;text-align:left;border-left:6px solid var(--c);min-height:52px}
+.pad button.on{background:var(--rec);color:#fff}
+.pad kbd{font-family:"Barlow Condensed";font-size:20px;min-width:26px;text-align:center;background:var(--bg);color:var(--ink);border-radius:6px;padding:0 6px}
+.flash{animation:fl .5s}@keyframes fl{from{background:var(--acc);color:#fff}}
+.hint{color:var(--mut);font-size:13px;margin:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border-radius:999px;min-height:32px;padding:4px 12px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+.blk{margin-top:12px}
+.blk>h3{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:2px solid var(--c)}
+.blk>h3 i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.blk>h3 em{font-style:normal;color:var(--mut);font-size:15px;margin-left:auto}
+.clip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.clip.on{background:var(--pan2)}
+.clip .ti{font-weight:600}
+.clip .tg{font-size:12px;color:var(--mut)}
+.clip .act{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.clip .act button{min-height:32px;padding:2px 8px;font-size:13px}
+.st{font-size:11px;border-radius:4px;padding:1px 6px;margin-left:6px;background:var(--pan2);color:var(--mut);white-space:nowrap}
+.st.ok{background:var(--ok);color:#fff}.st.err{background:var(--rec);color:#fff}
+.list{max-height:64vh;overflow:auto}
+table{width:100%;border-collapse:collapse}th,td{padding:6px 4px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mut);font-weight:500}
+td input,td select{width:100%}td input[type=color]{padding:2px;width:44px}td input.n{width:70px}td input.k{width:56px;text-align:center}
+.scroll{overflow-x:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mut)}
+textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw}
+.toast.show{opacity:1}
+[hidden]{display:none!important}
+.ov{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:20;padding:16px}
+.box{background:var(--pan);color:var(--ink);border-radius:14px;padding:18px;width:min(520px,100%);border-top:6px solid var(--c,var(--acc))}
+.box h2{margin-bottom:6px}
+.box input{width:100%}
+.box .row{justify-content:flex-end}
+.pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:10px}
+.pc{text-align:left;display:block;padding:14px;border-radius:12px;background:var(--pan);min-height:96px}
+.pc[aria-current=true]{border:2px solid var(--acc)}
+.pc b{font-family:"Barlow Condensed";font-size:22px;display:block}
+.pc small{color:var(--mut)}
+details.dd{position:relative}
+details.dd>summary{list-style:none;cursor:pointer;background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;display:flex;align-items:center;gap:6px}
+details.dd>summary::after{content:"▾";margin-left:4px}
+details.dd>div{position:absolute;z-index:6;top:calc(100% + 4px);left:0;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:240px;max-height:340px;overflow:auto;box-shadow:0 8px 24px #0004}
+details.dd label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+details.dd label:hover{background:var(--pan2)}
+details.dd input{min-height:0;width:18px;height:18px}
+.rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;padding:8px 0 4px;grid-column:1/-1}
+.rep label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+.rep label.w{grid-column:1/-1}
+.rep textarea{min-height:56px;font:15px/1.4 Barlow,system-ui,sans-serif}
+.rcard{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--pan)}
+.rcard h3 small{font-family:Barlow;font-size:13px;color:var(--mut);font-weight:400}
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin:10px 0}
+.sum .card{border-top:4px solid var(--c);margin:0}
+.sum b{font-family:"Barlow Condensed";font-size:26px}
+.meter{height:8px;background:var(--pan2);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--c)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:4px;vertical-align:middle}
+.prog{height:6px;background:var(--pan2);border-radius:3px;overflow:hidden;width:120px;display:inline-block;vertical-align:middle}.prog i{display:block;height:100%;background:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cortes <span>futsal</span></h1>
+  <span id="curName"></span>
+  <span id="jobs"></span>
+  <button id="teamBtn" class="chip" hidden title="Cambiar de carpeta / equipo"></button>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="proyectos" aria-selected="true">Proyectos</button>
+    <button role="tab" data-v="analizar">Analizar</button>
+    <button role="tab" data-v="cortes">Cortes</button>
+    <button role="tab" data-v="informes">Informes</button>
+    <button role="tab" data-v="ajustes">Ajustes</button>
+  </nav>
+</header>
+
+<main>
+<div class="banner" id="noFs" hidden>Estás en la <b>vista previa</b>: aquí puedes probarlo todo, pero el navegador no deja crear carpetas ni guardar los cortes como vídeos. Para eso abre la versión web completa en Chrome o Edge. Mientras, los cortes se pueden sacar con el script de «Cortes → Exportar».</div>
+
+<section id="v-proyectos">
+  <div class="card">
+    <div class="row"><h2 style="margin-right:auto">Proyectos</h2><button class="pri big" id="newProj">+ Nuevo proyecto</button></div>
+    <p class="hint" id="rootInfo"></p>
+    <div class="row" id="rootRow" hidden><button id="pickRoot">Elegir carpeta de trabajo</button></div>
+    <div class="banner" id="archWarn" hidden></div>
+    <div class="row" id="archRow" hidden><button id="archBtn">Archivar en este PC…</button><span class="hint" id="usage"></span></div>
+    <div class="pcards" id="pcards"></div>
+  </div>
+</section>
+
+<section id="v-analizar" hidden>
+  <div class="grid">
+    <div class="card">
+      <div class="vwrap"><video id="vid" playsinline></video><div class="empty" id="noVid"></div><div class="recb" id="recb" hidden></div></div>
+      <div class="seek"><div class="marks" id="marks"></div><input type="range" id="seek" min="0" max="0" step="0.1" value="0" aria-label="Barra de tiempo"></div>
+      <div class="bar">
+        <span class="time" id="time">00:00 / 00:00</span>
+        <button id="back5" title="Flecha izquierda">−5 s</button>
+        <button id="play" title="Espacio">▶︎ / ❚❚</button>
+        <button id="fwd5" title="Flecha derecha">+5 s</button>
+        <span class="rate" id="rate"></span>
+        <button id="loadVid" title="Elegir el vídeo de este proyecto">Vídeo…</button>
+      </div>
+      <div class="pad" id="pad"></div>
+      <p class="hint">Pulsa la <b>tecla de una jugada</b> para empezar a grabar y <b>Espacio</b> para parar. Sin grabar, Espacio es play/pausa. <b>← →</b> ±5 s (con Mayús ±1 s) · <b>+ / −</b> velocidad · las teclas de etiqueta extra marcan el corte que grabas o el último.</p>
+    </div>
+    <div class="card">
+      <h2>Cortes de este proyecto</h2>
+      <div class="list" id="pclips"></div>
+    </div>
+  </div>
+</section>
+
+<section id="v-cortes" hidden>
+  <div class="grid">
+    <div class="card">
+      <div class="row"><h2 style="margin-right:auto">Seleccionar cortes</h2></div>
+      <div class="row">
+        <details class="dd" id="ddP"><summary id="sumP">Proyectos: todos</summary><div id="optP"></div></details>
+        <details class="dd" id="ddC"><summary id="sumC">Jugadas: todas</summary><div id="optC"></div></details>
+        <details class="dd" id="ddT"><summary id="sumT">Etiquetas: ninguna</summary><div id="optT"></div></details>
+      </div>
+      <div class="row"><b id="nSel">0 cortes</b><button class="pri" id="playAll">▶︎ Ver todos</button><button id="stopAll">■ Parar</button><button id="expSel">Exportar…</button></div>
+      <div class="list" id="clips"></div>
+    </div>
+    <div class="card">
+      <div class="vwrap"><video id="pv" playsinline controls></video><div class="empty" id="pvEmpty">Pulsa ▶︎ en un corte o «Ver todos».</div></div>
+      <p class="hint" id="pvInfo"></p>
+    </div>
+  </div>
+</section>
+
+<section id="v-informes" hidden>
+  <div class="card">
+    <div class="row"><h2 style="margin-right:auto">Informes de jugada</h2><button class="pri" id="rHtml">Descargar informe</button><button id="rCopy">Copiar texto</button></div>
+    <p class="hint">Muestra los cortes seleccionados en «Cortes» (<b id="nRep">0</b>). Todo es editable y se guarda al momento. Los campos se configuran en «Ajustes».</p>
+    <div class="sum" id="rSum"></div>
+    <div id="rList"></div>
+  </div>
+</section>
+
+<section id="v-ajustes" hidden>
+  <div class="card">
+    <div class="row"><h2 style="margin-right:auto">Teclas de jugada</h2><button id="addCat">+ Tecla</button></div>
+    <p class="hint">Puedes cambiarlas y añadir las que quieras cuando quieras. El corte va justo desde que pulsas la tecla hasta que pulsas Espacio.</p>
+    <div class="scroll"><table><thead><tr><th>Tecla</th><th>Jugada</th><th>Color</th><th>Etiquetas</th><th></th></tr></thead><tbody id="catRows"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin-right:auto">Etiquetas extra</h2><button id="addTk">+ Etiqueta</button></div>
+    <p class="hint">Su tecla pone o quita esa etiqueta al corte que estás grabando, o al último guardado.</p>
+    <div class="scroll"><table><thead><tr><th>Tecla</th><th>Etiqueta</th><th></th></tr></thead><tbody id="tkRows"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin-right:auto">Campos del informe</h2><button id="addRf">+ Campo</button></div>
+    <p class="hint">Tipos: texto, opciones (separadas por comas), nota 1–5 o sí/no. «Solo en jugadas»: nombres separados por comas; vacío = en todas.</p>
+    <div class="scroll"><table><thead><tr><th>Campo</th><th>Tipo</th><th>Opciones</th><th>Solo en jugadas</th><th></th></tr></thead><tbody id="rfRows"></tbody></table></div>
+  </div>
+  <div class="card">
+    <h2>Opciones</h2>
+    <div class="row">
+      <label>«Volver a empezar» retrocede (s)<input id="oRedo" type="number" min="0" step="1" class="n" style="width:90px"></label>
+      <label>Avisar de archivar cada (días)<input id="oDays" type="number" min="1" step="1" style="width:90px"></label>
+      <label>…o al pasar de (GB en OneDrive)<input id="oGB" type="number" min="0.5" step="0.5" style="width:90px"></label>
+      <label>Tipo de corte<select id="oMode"><option value="copy">Rápido (sin recodificar)</option><option value="enc">Preciso (recodifica, muy lento)</option></select></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Proyecto actual</h2>
+    <div class="row"><label>Nombre<input id="mName"></label><label>Rival<input id="mRival"></label><label>Fecha<input id="mDate" type="date"></label><button id="delProj">Quitar de la lista</button></div>
+  </div>
+  <div class="card">
+    <h2>Copia de seguridad</h2>
+    <p class="hint">Con carpeta de trabajo, cada proyecto guarda su <i>proyecto.json</i> en su carpeta. Esto exporta todo junto.</p>
+    <div class="row"><button id="jExp">Exportar JSON</button><button id="jImpBtn">Importar JSON</button><input type="file" id="jImp" accept=".json,application/json" hidden></div>
+  </div>
+</section>
+</main>
+
+<div class="ov" id="ovNew" hidden><form class="box" id="fNew">
+  <h2>Nuevo proyecto</h2>
+  <p class="hint" id="newHint"></p>
+  <div class="row" style="justify-content:flex-start"><label style="flex:1 1 220px">Nombre del proyecto<input id="nName" required placeholder="Jornada 5 vs Rival"></label></div>
+  <div class="row" style="justify-content:flex-start"><label style="flex:1 1 160px">Rival<input id="nRival"></label><label>Fecha<input id="nDate" type="date"></label></div>
+  <div class="row" style="justify-content:flex-start"><button type="button" id="nPick">Elegir vídeo del partido</button><span class="hint" id="nVid">El vídeo se queda en este PC, no se sube a OneDrive.</span></div>
+  <div class="row"><button type="button" id="nCancel">Cancelar</button><button class="pri" type="submit">Crear proyecto</button></div>
+</form></div>
+
+<div class="ov" id="ovSave" hidden><div class="box" id="saveBox">
+  <div id="save1">
+    <h2 id="sTitle">Guardar corte</h2>
+    <p class="hint" id="sInfo"></p>
+    <label class="hint" for="sName">Título</label>
+    <input id="sName">
+    <div class="row"><button id="sNo">No guardar <small>(Esc)</small></button><button class="pri" id="sYes">Guardar <small>(Intro)</small></button></div>
+  </div>
+  <div id="save2" hidden>
+    <h2>No se guarda. ¿Y ahora?</h2>
+    <p class="hint" id="s2Info"></p>
+    <div class="row"><button id="sCont">Continuar <small>(C)</small></button><button class="pri" id="sRedo">Volver a empezar <small>(V)</small></button></div>
+  </div>
+</div></div>
+
+<div class="ov" id="ovExp" hidden><div class="box">
+  <h2>Exportar selección</h2>
+  <p class="hint" id="expInfo"></p>
+  <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
+    <button class="pri" id="xFolder">Copiar los cortes a una carpeta</button>
+    <button id="xBat">Script Windows (.bat)</button><button id="xSh">Script Mac (.sh)</button><button id="xCsv">Lista CSV</button>
+  </div>
+  <textarea id="xOut" readonly placeholder="Aquí aparece el script generado" hidden></textarea>
+  <div class="row"><button id="xCopy" hidden>Copiar</button><button id="xClose">Cerrar</button></div>
+</div></div>
+
+<div class="ov" id="ovRoot" hidden><div class="box">
+  <h2>¿Con qué equipo trabajas?</h2>
+  <p>Elige la carpeta de tu equipo dentro de tu <b>OneDrive</b> (por ejemplo <i>OneDrive › Análisis futsal</i>). Ahí se guardan los proyectos, los vídeos, los cortes y la base de datos, y se sincronizan solos.</p>
+  <p class="hint" id="rootLast" hidden></p>
+  <div class="row"><button id="rOther">Elegir carpeta</button><button class="pri" id="rLast" hidden>Continuar</button></div>
+  <p class="hint">Si no ves OneDrive, abre la app de OneDrive del PC e inicia sesión con la cuenta del equipo. Úsala en Chrome o Edge.</p>
+</div></div>
+
+<div class="ov" id="ovArch" hidden><div class="box">
+  <h2>Archivar en este PC</h2>
+  <p class="hint">Los cortes de los proyectos marcados se copian a la carpeta de archivo de este ordenador (una carpeta por proyecto) y, cuando la copia está comprobada, se quitan de OneDrive para liberar espacio. Los datos y el informe se quedan en OneDrive.</p>
+  <p class="hint" id="archDest"></p>
+  <div id="archList" style="max-height:260px;overflow:auto"></div>
+  <p class="hint" id="archMsg"></p>
+  <div class="row"><button id="archDestBtn">Elegir carpeta de archivo</button><button id="archClose">Cerrar</button><button class="pri" id="archGo">Archivar</button></div>
+</div></div>
+
+<input type="file" id="vFile" accept="video/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const KEY='futsalcut.v1';
+const FS=(()=>{try{return 'showDirectoryPicker' in window&&window.self===window.top}catch(e){return false}})();
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)};
+const fmt=s=>{s=Math.max(0,s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.floor(s%60);return (h?h+':'+String(m).padStart(2,'0'):String(m).padStart(2,'0'))+':'+String(x).padStart(2,'0')};
+const tagsOf=str=>String(str||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+const fname=s=>String(s||'').replace(/[<>:"/\\|?*\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/,'').slice(0,80)||'sin nombre';
+const slug=s=>fname(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'x';
+
+/* ---------- estado ---------- */
+const DEF_CATS=()=>[
+ {k:'1',n:'Córner derecha',c:'#f26a21',t:'ataque, balón parado'},
+ {k:'2',n:'Córner izquierda',c:'#e0a100',t:'ataque, balón parado'},
+ {k:'3',n:'Falta a favor',c:'#2f9e44',t:'ataque, balón parado'},
+ {k:'4',n:'Falta en contra',c:'#c92a2a',t:'defensa, balón parado'},
+ {k:'5',n:'Parada portero',c:'#1c7ed6',t:'defensa, portero'},
+ {k:'6',n:'Gol a favor',c:'#37b24d',t:'ataque, gol'},
+ {k:'7',n:'Gol en contra',c:'#e03131',t:'defensa, gol'},
+ {k:'q',n:'Ataque posicional',c:'#7048e8',t:'ataque'},
+ {k:'w',n:'Contraataque',c:'#d6336c',t:'ataque, transición'},
+ {k:'e',n:'Defensa',c:'#495057',t:'defensa'}].map(c=>({...c,id:uid()}));
+const DEF_RF=()=>[
+ {n:'Resultado',ty:'opt',o:'Gol, Tiro a puerta, Tiro fuera, Pérdida, Falta, Despeje, Otro'},
+ {n:'Sistema / jugada',ty:'text',o:''},{n:'Jugadores implicados',ty:'text',o:''},
+ {n:'Valoración',ty:'score',o:''},{n:'A trabajar',ty:'yn',o:''},{n:'Observaciones',ty:'long',o:''}].map(x=>({...x,id:uid()}));
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+S=S||{};
+S.cats=S.cats||DEF_CATS();S.tks=S.tks||[{k:'r',t:'equipo rival',id:uid()},{k:'p',t:'presión',id:uid()}];S.rf=S.rf||DEF_RF();
+S.opt={redo:5,mode:'copy',archDays:7,archGB:4,...(S.opt||{})};
+if(!S.projects){ // migración de la v1
+  S.projects=(S.matches||[]).map(m=>({id:m.id,name:m.name,rival:m.rival||'',date:m.date||'',video:m.file||'',clips:(S.clips||[]).filter(c=>c.m===m.id).map(c=>({id:c.id,cat:c.cat,t:c.t,s:c.s,e:c.e,x:c.x||[],r:c.r||{},title:''}))}));
+  S.cur=S.projects.find(p=>p.id===S.cur)?S.cur:S.projects[0]?.id||null;delete S.matches;delete S.clips;
+}
+let arch=null;const usageBy={};let usage=0;
+const cat=id=>S.cats.find(c=>c.id===id);
+const proj=id=>S.projects.find(p=>p.id===id);
+const cur=()=>proj(S.cur);
+const allClips=()=>S.projects.flatMap(p=>p.clips.map(c=>({c,p})));
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* ---------- carpetas (File System Access) ---------- */
+const idb={db:null,
+  open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('futsalcut',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+  async get(k){const d=await this.open();return new Promise((res,rej)=>{const r=d.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})},
+  async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}};
+let root=null,rootOk=false;const dirs={};const mem={};const vurl={};
+async function writeFile(dir,name,data){const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();await w.write(data);await w.close()}
+async function readJSON(dir,name){try{return JSON.parse(await (await (await dir.getFileHandle(name)).getFile()).text())}catch(e){return null}}
+const projJSON=p=>JSON.stringify({...p,clips:p.clips.map(c=>({...c,st:c.st==='cola'||c.st==='cortando'?'':c.st}))},null,1);
+const timers={};
+function save(p){saveLocal();if(!rootOk)return;
+  if(p&&dirs[p.id]){clearTimeout(timers[p.id]);timers[p.id]=setTimeout(()=>writeFile(dirs[p.id],'proyecto.json',projJSON(p)).catch(e=>toast('No se pudo guardar en la carpeta: '+e.message)),500)}
+  clearTimeout(timers.cfg);timers.cfg=setTimeout(()=>writeFile(root,'_ajustes_cortes.json',JSON.stringify({cats:S.cats,tks:S.tks,rf:S.rf,opt:S.opt},null,1)).catch(()=>{}),800)}
+const saveAll=()=>{saveLocal();for(const p of S.projects)save(p)};
+async function pickRoot(){
+  try{const h=await window.showDirectoryPicker({id:'futsalcut',mode:'readwrite'});root=h;rootOk=true;for(const k in dirs)delete dirs[k];for(const k in mem)delete mem[k];S.projects=[];try{await idb.set('root',h)}catch(e){}await scanRoot();return true}
+  catch(e){if(e.name!=='AbortError')toast('No se pudo abrir la carpeta: '+e.message);return false}}
+async function scanRoot(){
+  const cfg=await readJSON(root,'_ajustes_cortes.json');
+  if(cfg){S.cats=cfg.cats||S.cats;S.tks=cfg.tks||S.tks;S.rf=cfg.rf||S.rf;S.opt={...S.opt,...(cfg.opt||{})}}
+  const found=[];
+  for await(const [name,h] of root.entries()){if(h.kind!=='directory')continue;const p=await readJSON(h,'proyecto.json');if(p&&p.id){p.folder=name;p.clips=p.clips||[];dirs[p.id]=h;found.push(p)}}
+  // proyectos solo locales (de antes de elegir carpeta): se pasan a la carpeta
+  for(const p of S.projects)if(!found.some(f=>f.id===p.id)){try{const d=await root.getDirectoryHandle(await uniqueDir(p.name),{create:true});p.folder=d.name;dirs[p.id]=d;found.push(p);await writeFile(d,'proyecto.json',projJSON(p))}catch(e){}}
+  found.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created||0)-(a.created||0));
+  S.projects=found;if(!proj(S.cur))S.cur=found[0]?.id||null;saveAll();renderAll();showVideo();
+  if(!S.opt.lastArch){S.opt.lastArch=Date.now();save()}
+  measure();
+}
+async function uniqueDir(name){let n=fname(name),i=1;while(true){try{await root.getDirectoryHandle(n);n=fname(name)+' ('+(++i)+')'}catch(e){return n}}}
+async function initRoot(){
+  if(!FS){$('#noFs').hidden=false;renderRootInfo();return}
+  $('#rootRow').hidden=false;
+  try{root=await idb.get('root')}catch(e){}
+  if(root){const st=await root.queryPermission({mode:'readwrite'}).catch(()=>'denied');
+    if(st==='granted'){rootOk=true;await scanRoot()}}
+  renderRootInfo();if(!rootOk)askRoot();
+}
+function askRoot(){$('#rLast').hidden=$('#rootLast').hidden=!root;
+  if(root){$('#rLast').textContent='Continuar con «'+root.name+'»';$('#rootLast').textContent='La última vez usaste la carpeta «'+root.name+'».';$('#rOther').textContent='Elegir otra carpeta'}
+  else $('#rOther').textContent='Elegir carpeta';
+  $('#rOther').classList.toggle('pri',!root);
+  $('#ovRoot').hidden=false}
+$('#rOther').onclick=async()=>{if(await pickRoot()){$('#ovRoot').hidden=true;renderRootInfo()}};
+$('#rLast').onclick=async()=>{try{if(await root.requestPermission({mode:'readwrite'})==='granted'){rootOk=true;$('#ovRoot').hidden=true;await scanRoot();renderRootInfo()}}catch(e){toast(e.message)}};
+$('#teamBtn').onclick=()=>askRoot();
+function renderRootInfo(){
+  $('#rootInfo').innerHTML=!FS?'Vista previa: los proyectos se guardan solo en este navegador.':
+    root?(rootOk?`Carpeta de trabajo: <b>${esc(root.name)}</b>. Cada proyecto es una subcarpeta con su vídeo, sus cortes por jugada y su informe.`:`Carpeta de trabajo: <b>${esc(root.name)}</b>. Dale permiso otra vez con el botón de arriba.`):
+    'Elige la carpeta de tu equipo en OneDrive. Ahí se crea una carpeta por proyecto.';
+  $('#pickRoot').textContent=root?'Cambiar carpeta de trabajo':'Elegir carpeta de trabajo';
+  $('#teamBtn').hidden=!(FS&&rootOk);if(rootOk)$('#teamBtn').textContent='📁 '+root.name;
+}
+$('#pickRoot').onclick=async()=>{if(await pickRoot())renderRootInfo()};
+
+/* ---------- proyectos ---------- */
+function renderProjects(){
+  $('#pcards').innerHTML=S.projects.length?S.projects.map(p=>`<button class="pc" data-id="${p.id}" aria-current="${p.id===S.cur}"><b>${esc(p.name)}</b><small>${p.rival?'vs '+esc(p.rival)+' · ':''}${esc(p.date||'')}<br>${p.clips.length} ${p.clips.length===1?'corte':'cortes'}${p.video?' · '+esc(p.video):' · sin vídeo'}${p.archived?'<br>Archivado en PC el '+esc(new Date(p.archived).toLocaleDateString('es')):''}${usageBy[p.id]?'<br>'+gb(usageBy[p.id])+' en OneDrive':''}</small></button>`).join(''):'<p class="hint">Todavía no hay proyectos. Pulsa «Nuevo proyecto».</p>';
+  const p=cur();$('#curName').textContent=p?p.name:'';
+  $('#mName').value=p?.name||'';$('#mRival').value=p?.rival||'';$('#mDate').value=p?.date||'';
+}
+$('#pcards').onclick=e=>{const b=e.target.closest('.pc');if(!b)return;S.cur=b.dataset.id;saveLocal();renderAll();showVideo();go('analizar')};
+$('#newProj').onclick=async()=>{
+  if(FS&&!rootOk){if(root&&!rootOk){try{if(await root.requestPermission({mode:'readwrite'})==='granted'){rootOk=true;await scanRoot()}}catch(e){}}if(!rootOk&&!(await pickRoot()))return;renderRootInfo()}
+  $('#newHint').textContent=rootOk?`Se creará la carpeta dentro de «${root.name}» para los cortes y los datos.`:'Vista previa: el proyecto se guarda en este navegador.';
+  $('#fNew').reset();newVid=null;$('#nVid').textContent='El vídeo se queda en este PC, no se sube a OneDrive.';$('#nDate').value=new Date().toLocaleDateString('sv');$('#ovNew').hidden=false;$('#nName').focus()};
+$('#nCancel').onclick=()=>$('#ovNew').hidden=true;
+let newVid=null;$('#nPick').onclick=async()=>{const r=await pickVideo();if(r){newVid=r;$('#nVid').textContent=r.file.name+' · '+(r.file.size/1e9).toFixed(2)+' GB (se queda en este PC)'}};
+$('#fNew').onsubmit=async e=>{e.preventDefault();const name=$('#nName').value.trim();if(!name)return;const file=newVid?.file;
+  const p={id:uid(),name,rival:$('#nRival').value.trim(),date:$('#nDate').value,video:file?.name||'',clips:[],created:Date.now()};
+  $('#ovNew').hidden=true;
+  if(rootOk){try{const d=await root.getDirectoryHandle(await uniqueDir(name),{create:true});dirs[p.id]=d;p.folder=d.name;await writeFile(d,'proyecto.json',projJSON(p))}catch(err){toast('No se pudo crear la carpeta: '+err.message)}}
+  S.projects.unshift(p);S.cur=p.id;if(file)setVideo(p,file,newVid.handle);save(p);renderAll();showVideo();go('analizar');
+  toast('Proyecto creado'+(p.folder?' en la carpeta «'+p.folder+'»':''))};
+for(const [id,k] of [['#mName','name'],['#mRival','rival'],['#mDate','date']])$(id).oninput=e=>{const p=cur();if(!p)return;p[k]=e.target.value;save(p);renderProjects()};
+$('#delProj').onclick=e=>{const p=cur();if(!p)return;const b=e.target;
+  if(b.dataset.ok!==p.id){b.dataset.ok=p.id;b.textContent=rootOk?'¿Seguro? Su carpeta no se borra':'¿Seguro? Se pierden sus cortes';return}
+  b.dataset.ok='';b.textContent='Quitar de la lista';
+  if(rootOk&&dirs[p.id])writeFile(dirs[p.id],'proyecto.json',JSON.stringify({...JSON.parse(projJSON(p)),id:null,oculto:p.id},null,1)).catch(()=>{});
+  S.projects=S.projects.filter(x=>x!==p);S.cur=S.projects[0]?.id||null;saveLocal();renderAll();showVideo()};
+
+/* ---------- vídeo del proyecto ---------- */
+const jobs={copy:null};
+const VTYPES=[{description:'Vídeo',accept:{'video/*':['.mp4','.mov','.mkv','.avi','.m4v','.mts','.webm']}}];
+const vh={}; // asas del vídeo local por proyecto (solo en este PC)
+function setVideo(p,file,handle){mem[p.id]=file;if(vurl[p.id])URL.revokeObjectURL(vurl[p.id]);vurl[p.id]=URL.createObjectURL(file);
+  p.video=file.name;save(p);if(handle){vh[p.id]=handle;idb.set('vid:'+p.id,handle).catch(()=>{})}}
+async function pickVideo(){ // devuelve {file,handle}
+  if(window.showOpenFilePicker&&FS){try{const [h]=await window.showOpenFilePicker({id:'futsalvid',types:VTYPES});return {file:await h.getFile(),handle:h}}catch(e){if(e.name==='AbortError')return null}}
+  return new Promise(res=>{const i=$('#vFile');i.onchange=()=>{const f=i.files[0];i.value='';res(f?{file:f}:null)};i.click()})}
+async function videoHandle(p){if(vh[p.id])return vh[p.id];try{const h=await idb.get('vid:'+p.id);if(h)vh[p.id]=h;return h||null}catch(e){return null}}
+async function videoFile(p,ask){
+  if(mem[p.id])return mem[p.id];
+  const h=await videoHandle(p);
+  if(h){try{let st=await h.queryPermission({mode:'read'});if(st!=='granted'&&ask)st=await h.requestPermission({mode:'read'});if(st==='granted'){const f=await h.getFile();mem[p.id]=f;return f}}catch(e){}}
+  if(rootOk&&dirs[p.id]&&p.video){try{const f=await (await dirs[p.id].getFileHandle(p.video)).getFile();mem[p.id]=f;return f}catch(e){}}
+  return null}
+async function videoURL(p,ask){if(vurl[p.id])return vurl[p.id];const f=await videoFile(p,ask);if(!f)return null;vurl[p.id]=URL.createObjectURL(f);return vurl[p.id]}
+const vid=$('#vid');
+async function showVideo(ask){
+  const p=cur();const u=p&&await videoURL(p,ask);
+  if(u){if(vid.src!==u)vid.src=u;$('#noVid').hidden=true}
+  else{vid.removeAttribute('src');vid.load();$('#noVid').hidden=false;const h=p&&await videoHandle(p);
+    $('#noVid').innerHTML=!p?'Crea un proyecto en «Proyectos».':h?`El vídeo <b>${esc(p.video)}</b> está en este PC.<br><button class="pri" id="reopen">Abrir el vídeo</button>`:p.video?`Pulsa <b>Vídeo…</b> y elige <b>${esc(p.video)}</b> (está en el PC donde se analizó).`:'Pulsa <b>Vídeo…</b> para elegir el vídeo del partido.';
+    const r=$('#reopen');if(r)r.onclick=()=>showVideo(true)}
+  renderMarks()}
+$('#loadVid').onclick=async()=>{const p=cur();if(!p){toast('Crea antes un proyecto');return}const r=await pickVideo();if(r){setVideo(p,r.file,r.handle);showVideo();renderProjects()}};
+
+/* ---------- reproductor ---------- */
+const RATES=[0.5,1,1.5,2,3,4];
+function renderRate(){$('#rate').innerHTML=RATES.map(r=>`<button data-r="${r}" aria-pressed="${vid.playbackRate===r}">${r}x</button>`).join('')}
+$('#rate').onclick=e=>{const r=+e.target.dataset.r;if(r)vid.playbackRate=r};
+vid.onratechange=renderRate;
+const seekBy=d=>{vid.currentTime=Math.max(0,Math.min(vid.duration||0,vid.currentTime+d))};
+$('#back5').onclick=()=>seekBy(-5);$('#fwd5').onclick=()=>seekBy(5);
+$('#play').onclick=()=>space();
+let dragging=false;const sk=$('#seek');
+sk.oninput=()=>{dragging=true;vid.currentTime=+sk.value};sk.onchange=()=>{dragging=false};
+vid.onloadedmetadata=()=>{sk.max=vid.duration||0;renderMarks()};
+vid.ontimeupdate=()=>{$('#time').textContent=fmt(vid.currentTime)+' / '+fmt(vid.duration);if(!dragging)sk.value=vid.currentTime;if(rec)renderRec()};
+function renderMarks(){const p=cur(),D=vid.duration;if(!p||!D){$('#marks').innerHTML='';return}
+  $('#marks').innerHTML=p.clips.map(c=>`<i style="--c:${esc(cat(c.cat)?.c||'#888')};left:${c.s/D*100}%;width:${(c.e-c.s)/D*100}%"></i>`).join('')+(rec?`<i class="r" id="recMark" style="left:${rec.s/D*100}%;width:${Math.max(0,vid.currentTime-rec.s)/D*100}%"></i>`:'')}
+
+/* ---------- grabar ---------- */
+let rec=null;
+function renderPad(){$('#pad').innerHTML=S.cats.map(c=>`<button data-id="${c.id}" style="--c:${esc(c.c)}" class="${rec?.cat===c.id?'on':''}"><kbd>${esc((c.k||'').toUpperCase())}</kbd><span>${esc(c.n)}</span></button>`).join('')}
+$('#pad').onclick=e=>{const b=e.target.closest('button');if(b)startRec(cat(b.dataset.id))};
+function startRec(c){
+  const p=cur();if(!p||!vid.src){toast('Carga primero el vídeo del proyecto');return}
+  if(rec){toast('Ya estás grabando «'+(cat(rec.cat)?.n||'')+'». Pulsa Espacio para parar');return}
+  rec={cat:c.id,t0:vid.currentTime,s:vid.currentTime,x:[]};
+  if(vid.paused)vid.play();renderPad();renderRec();renderMarks()}
+function renderRec(){const b=$('#recb');if(!rec){b.hidden=true;return}b.hidden=false;b.textContent=(cat(rec.cat)?.n||'')+' · '+fmt(vid.currentTime-rec.s);
+  const m=$('#recMark');if(m&&vid.duration)m.style.width=Math.max(0,vid.currentTime-rec.s)/vid.duration*100+'%'}
+function space(){if(rec)stopRec();else if(vid.src)vid.paused?vid.play():vid.pause()}
+function stopRec(){vid.pause();const c=cat(rec.cat);rec.e=vid.currentTime;if(rec.e-rec.s<0.5){toast('Corte demasiado corto: no se guarda');closeSave(false);return}
+  $('#saveBox').style.setProperty('--c',c.c);$('#sTitle').textContent='Guardar corte · '+c.n;
+  $('#sInfo').textContent=fmt(rec.s)+' – '+fmt(rec.e)+' ('+Math.round(rec.e-rec.s)+' s)'+(rec.x.length?' · '+rec.x.join(', '):'');
+  const n=(cur().clips.filter(x=>x.cat===c.id).length+1);
+  $('#sName').value=c.n+' '+n+' ('+fmt(rec.t0).replace(':','.')+')';
+  $('#save1').hidden=false;$('#save2').hidden=true;$('#ovSave').hidden=false;$('#sName').focus();$('#sName').select()}
+function closeSave(play){$('#ovSave').hidden=true;rec=null;renderPad();renderRec();renderMarks();if(play)vid.play()}
+$('#sYes').onclick=()=>{const p=cur(),c=cat(rec.cat);
+  const seq=Math.max(0,...p.clips.filter(x=>x.cat===c.id).map(x=>x.n||0))+1;
+  const clip={id:uid(),cat:c.id,t:rec.t0,s:rec.s,e:rec.e,title:$('#sName').value.trim()||c.n+' '+seq,n:seq,x:rec.x,r:{},at:Date.now(),st:''};
+  p.clips.push(clip);save(p);closeSave(true);renderClips();renderProjects();enqueue(p,clip);toast('Guardado: '+clip.title)};
+$('#sNo').onclick=()=>{$('#save1').hidden=true;$('#save2').hidden=false;$('#s2Info').textContent=`«Volver a empezar» pone el vídeo ${S.opt.redo} s antes de donde pulsaste la tecla (${fmt(Math.max(0,rec.t0-S.opt.redo))}). «Continuar» sigue desde aquí.`;$('#sRedo').focus()};
+$('#sRedo').onclick=()=>{const t=Math.max(0,rec.t0-(+S.opt.redo||0));closeSave(false);vid.currentTime=t;vid.play()};
+$('#sCont').onclick=()=>closeSave(true);
+$('#ovSave').addEventListener('keydown',e=>{e.stopPropagation();const k=e.key.toLowerCase();
+  if(!$('#save1').hidden){if(k==='enter'){e.preventDefault();$('#sYes').click()}if(k==='escape'){e.preventDefault();$('#sNo').click()}}
+  else{if(k==='v'||k==='enter'){e.preventDefault();$('#sRedo').click()}if(k==='c'||k==='escape'){e.preventDefault();$('#sCont').click()}}});
+
+document.addEventListener('keydown',e=>{
+  if(!$$('.ov').every(o=>o.hidden))return;
+  if(e.target.matches?.('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if($('#v-analizar').hidden)return;
+  if(document.activeElement?.tagName==='BUTTON')document.activeElement.blur();
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();space();return}
+  if(k==='arrowleft'){e.preventDefault();seekBy(e.shiftKey?-1:-5);return}
+  if(k==='arrowright'){e.preventDefault();seekBy(e.shiftKey?1:5);return}
+  if(k==='+'||k==='='){const i=RATES.indexOf(vid.playbackRate);vid.playbackRate=RATES[Math.min(RATES.length-1,(i<0?1:i)+1)];return}
+  if(k==='-'){const i=RATES.indexOf(vid.playbackRate);vid.playbackRate=RATES[Math.max(0,(i<0?1:i)-1)];return}
+  const c=S.cats.find(c=>(c.k||'').toLowerCase()===k);
+  if(c){e.preventDefault();startRec(c);const b=$(`#pad button[data-id="${c.id}"]`);if(b){b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}return}
+  const tk=S.tks.find(x=>(x.k||'').toLowerCase()===k);
+  if(tk){const tg=tk.t.trim().toLowerCase();if(!tg)return;const tgt=rec||cur()?.clips.at(-1);if(!tgt){toast('No hay corte al que etiquetar');return}
+    tgt.x=tgt.x.includes(tg)?tgt.x.filter(x=>x!==tg):[...tgt.x,tg];if(!rec){save(cur());renderClips()}toast((tgt.x.includes(tg)?'+ ':'− ')+tg)}
+});
+
+/* ---------- cortador (ffmpeg en el navegador) ---------- */
+const Q=[];let busy=false,ff=null,ffP=null,mounted=null;
+const loadScript=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('no se pudo cargar '+src));document.head.append(s)});
+function getFF(){return ffP||(ffP=(async()=>{await loadScript('ffmpeg/ffmpeg.js');const f=new FFmpegWASM.FFmpeg();
+  await f.load({coreURL:new URL('ffmpeg/ffmpeg-core.js',location.href).href,wasmURL:new URL('ffmpeg/ffmpeg-core.wasm',location.href).href});ff=f;return f})().catch(e=>{ffP=null;throw e}))}
+function enqueue(p,c){if(!rootOk||!dirs[p.id])return;c.st='cola';Q.push({p:p.id,c:c.id});renderJobs();run()}
+async function run(){if(busy)return;busy=true;
+  while(Q.length){const {p:pid,c:cid}=Q.shift();const p=proj(pid),c=p?.clips.find(x=>x.id===cid);if(!c)continue;
+    c.st='cortando';renderJobs();renderClipState(c);
+    try{const file=await videoFile(p);if(!file)throw new Error('falta el vídeo');
+      const f=await getFF();const ext=(file.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0].toLowerCase();
+      if(mounted!==file){if(mounted){await f.unmount('/in').catch(()=>{})}else await f.createDir('/in').catch(()=>{});
+        await f.mount('WORKERFS',{blobs:[{name:'v'+ext,data:file}]},'/in');mounted=file}
+      const enc=S.opt.mode==='enc'?['-c:v','libx264','-preset','ultrafast','-crf','22','-c:a','aac']:['-c','copy','-avoid_negative_ts','make_zero'];
+      const out='o'+(S.opt.mode==='enc'?'.mp4':ext);
+      await f.exec(['-ss',c.s.toFixed(2),'-i','/in/v'+ext,'-t',(c.e-c.s).toFixed(2),...enc,'-y',out]);
+      const data=await f.readFile(out);await f.deleteFile(out).catch(()=>{});
+      if(!data||data.length<1000)throw new Error('el corte salió vacío');
+      const k=cat(c.cat);const sub=await (await dirs[p.id].getDirectoryHandle('Cortes',{create:true})).getDirectoryHandle(fname(k?.n||'Otros'),{create:true});
+      const name=String(c.n||1).padStart(3,'0')+' '+fname(c.title)+out.slice(1);
+      if(c.file&&c.file!==`Cortes/${sub.name}/${name}`)await removePath(p,c.file);
+      await writeFile(sub,name,data);c.file=`Cortes/${sub.name}/${name}`;c.st='ok';c.arch=false;usageBy[p.id]=(usageBy[p.id]||0)+data.length;usage+=data.length;checkArch()}
+    catch(e){c.st='error';c.err=String(e.message||e);toast('Error al cortar «'+c.title+'»: '+c.err)}
+    save(p);renderJobs();renderClipState(c)}
+  busy=false}
+async function removePath(p,path){try{const parts=path.split('/');let d=dirs[p.id];for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);await d.removeEntry(parts.at(-1))}catch(e){}}
+async function clipFile(p,c){if(c.arch&&c.file){try{const a=arch||await idb.get('arch');if(a&&await a.queryPermission({mode:'read'})==='granted'){arch=a;let d=await a.getDirectoryHandle(p.archFolder||fname(p.folder||p.name));const parts=c.file.split('/');for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);return await (await d.getFileHandle(parts.at(-1))).getFile()}}catch(e){}return null}
+  if(!rootOk||!dirs[p.id]||!c.file)return null;try{const parts=c.file.split('/');let d=dirs[p.id];for(const x of parts.slice(0,-1))d=await d.getDirectoryHandle(x);return await (await d.getFileHandle(parts.at(-1))).getFile()}catch(e){return null}}
+function renderJobs(){const j=[];if(jobs.copy)j.push(`Copiando vídeo <span class="prog"><i style="width:${(jobs.copy.done/jobs.copy.total*100).toFixed(0)}%"></i></span> ${(jobs.copy.done/jobs.copy.total*100).toFixed(0)}%`);
+  const n=Q.length+(busy?1:0);if(n)j.push(`Cortando: ${n} en cola`);$('#jobs').innerHTML=j.join(' · ')}
+const stLabel=c=>!FS||!rootOk?'':c.arch?'<span class="st">archivado en PC</span>':c.st==='ok'?'<span class="st ok">archivo ✓</span>':c.st==='error'?`<span class="st err" title="${esc(c.err||'')}">error</span>`:c.st==='cola'?'<span class="st">en cola</span>':c.st==='cortando'?'<span class="st">cortando…</span>':'<span class="st">sin cortar</span>';
+function renderClipState(c){for(const el of $$(`[data-id="${c.id}"] .stw`))el.innerHTML=stLabel(c)}
+
+/* ---------- listas de cortes ---------- */
+const clipTags=c=>[...new Set([...tagsOf(cat(c.cat)?.t),...(c.x||[])])];
+const hasRep=c=>c.r&&Object.values(c.r).some(v=>String(v).trim());
+function clipRow(c,p,showProj){
+  return `<div class="clip" data-id="${c.id}" data-p="${p.id}">
+   <button data-a="play" title="Ver">▶︎</button>
+   <div><span class="ti">${esc(c.title||cat(c.cat)?.n)}</span><span class="stw">${stLabel(c)}</span>
+   <div class="tg">${showProj?esc(p.name)+' · ':''}${fmt(c.s)}–${fmt(c.e)} (${Math.round(c.e-c.s)} s)${clipTags(c).length?' · '+clipTags(c).map(esc).join(', '):''}</div></div>
+   <div class="act"><button data-a="ren" title="Cambiar título">✎</button><button data-a="s-" title="Empieza 1 s antes">⇤</button><button data-a="e+" title="Termina 1 s después">|⇥</button><button data-a="rep">Informe${hasRep(c)?'<span class="dot"></span>':''}</button><button data-a="tag" title="Etiquetas">#</button>${c.st==='error'||(rootOk&&c.st!=='ok'&&c.st!=='cola'&&c.st!=='cortando')?'<button data-a="cut" title="Cortar otra vez">↻</button>':''}<button data-a="del" title="Borrar">✕</button></div></div>`}
+function renderPClips(){const p=cur();
+  $('#pclips').innerHTML=!p?'<p class="hint">Sin proyecto.</p>':!p.clips.length?'<p class="hint">Aún no hay cortes. Pulsa la tecla de una jugada para empezar a grabar.</p>':
+   S.cats.map(k=>{const cl=p.clips.filter(c=>c.cat===k.id);return cl.length?`<div class="blk" style="--c:${esc(k.c)}"><h3><i></i>${esc(k.n)}<em>${cl.length}</em></h3>${cl.map(c=>clipRow(c,p,false)).join('')}</div>`:''}).join('')}
+async function clipAction(e){const b=e.target.closest('button');if(!b)return;const row=b.closest('.clip');if(!row)return;
+  const p=proj(row.dataset.p),c=p?.clips.find(x=>x.id===row.dataset.id);if(!c)return;const a=b.dataset.a;
+  if(a==='play'){if(row.closest('#pclips')){if(vid.src){vid.currentTime=c.s;vid.play()}}else playList([{c,p}]);return}
+  if(a==='rep'){const ex=row.querySelector('.rep');if(ex){ex.remove();return}row.insertAdjacentHTML('beforeend',repForm(c,p));row.querySelector('.rep [data-f]')?.focus();return}
+  if(a==='ren'||a==='tag'){if(row.querySelector('input.ed'))return;const inp=document.createElement('input');inp.className='ed';inp.style.gridColumn='1/-1';
+    inp.value=a==='ren'?c.title:(c.x||[]).join(', ');inp.placeholder=a==='ren'?'Título del corte':'etiquetas extra, separadas por comas';row.append(inp);inp.focus();inp.select();
+    const done=ok=>{if(inp._d)return;inp._d=1;if(ok){if(a==='ren'){const t=inp.value.trim();if(t&&t!==c.title){c.title=t;enqueue(p,c)}}else c.x=tagsOf(inp.value);save(p)}renderClips()};
+    inp.onkeydown=ev=>{if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)};inp.onblur=()=>done(true);return}
+  if(a==='del'){if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='¿Borrar?';return}
+    if(c.file)await removePath(p,c.file);p.clips=p.clips.filter(x=>x!==c)}
+  if(a==='s-'){c.s=Math.max(0,c.s-1);enqueue(p,c)}if(a==='e+'){c.e=c.e+1;enqueue(p,c)}
+  if(a==='cut')enqueue(p,c);
+  save(p);renderClips();renderProjects()}
+$('#pclips').onclick=clipAction;$('#clips').onclick=clipAction;
+
+/* ---------- selector ---------- */
+const F={p:new Set(),c:new Set(),t:new Set(),mode:'and'};
+function selected(){return allClips().filter(({c,p})=>{
+  if(F.p.size&&!F.p.has(p.id))return false;if(F.c.size&&!F.c.has(c.cat))return false;
+  if(F.t.size){const ts=clipTags(c);const h=[...F.t].map(t=>ts.includes(t));if(F.mode==='and'?!h.every(Boolean):!h.some(Boolean))return false}
+  return true}).sort((a,b)=>a.p===b.p?a.c.s-b.c.s:0)}
+function dd(list,set,allLabel){return `<label><input type="checkbox" data-all ${set.size?'':'checked'}> ${allLabel}</label>`+list.map(([id,n])=>`<label><input type="checkbox" value="${esc(id)}" ${set.has(id)?'checked':''}> ${esc(n)}</label>`).join('')}
+function renderSel(){
+  const tags=[...new Set([...S.cats.flatMap(c=>tagsOf(c.t)),...allClips().flatMap(({c})=>c.x||[]),...S.tks.map(x=>x.t.trim().toLowerCase())].filter(Boolean))].sort();
+  $('#optP').innerHTML=dd(S.projects.map(p=>[p.id,p.name+(p.rival?' · '+p.rival:'')]),F.p,'Todos');
+  $('#optC').innerHTML=dd(S.cats.map(c=>[c.id,c.n]),F.c,'Todas');
+  $('#optT').innerHTML=`<label><input type="checkbox" data-mode ${F.mode==='and'?'checked':''}> Deben cumplir todas</label>`+dd(tags.map(t=>[t,t]),F.t,'Sin filtro');
+  $('#sumP').textContent='Proyectos: '+(F.p.size?F.p.size+' elegidos':'todos');
+  $('#sumC').textContent='Jugadas: '+(F.c.size?[...F.c].map(id=>cat(id)?.n).join(', '):'todas');
+  $('#sumT').textContent='Etiquetas: '+(F.t.size?[...F.t].join(F.mode==='and'?' + ':' o '):'sin filtro')}
+for(const [id,set] of [['#optP',F.p],['#optC',F.c],['#optT',F.t]])$(id).onchange=e=>{const i=e.target;
+  if(i.dataset.mode!==undefined)F.mode=i.checked?'and':'or';else if(i.dataset.all!==undefined)set.clear();else i.checked?set.add(i.value):set.delete(i.value);renderClips()};
+document.addEventListener('click',e=>{for(const d of $$('details.dd[open]'))if(!d.contains(e.target))d.open=false});
+function renderClips(){renderPClips();renderSel();renderMarks();
+  const l=selected();$('#nSel').textContent=l.length+(l.length===1?' corte':' cortes');
+  const multi=S.projects.length>1;
+  $('#clips').innerHTML=!l.length?`<p class="hint">${allClips().length?'Ningún corte cumple la selección.':'Aún no hay cortes.'}</p>`:
+   S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id);return cl.length?`<div class="blk" style="--c:${esc(k.c)}"><h3><i></i>${esc(k.n)}<em>${cl.length}</em></h3>${cl.map(({c,p})=>clipRow(c,p,multi)).join('')}</div>`:''}).join('');
+  if(playing)for(const el of $$(`#clips .clip[data-id="${playing.list[playing.i]?.c.id}"]`))el.classList.add('on');
+  if(!$('#v-informes').hidden)renderReports()}
+
+/* ---------- reproducir selección ---------- */
+const pv=$('#pv');let playing=null;const pvurl={};
+async function playList(list){playing={list,i:0};await playCur()}
+async function playCur(){const it=playing?.list[playing.i];if(!it){stopPlay();toast('Fin de la selección');return}
+  const {c,p}=it;let u=null,range=true;
+  const f=await clipFile(p,c);
+  if(f){if(pvurl.k!==c.id+c.file){if(pvurl.u)URL.revokeObjectURL(pvurl.u);pvurl.u=URL.createObjectURL(f);pvurl.k=c.id+c.file}u=pvurl.u;range=false}
+  else u=await videoURL(p);
+  if(!u){toast('Falta el vídeo de «'+p.name+'»: ábrelo en Analizar');playing.i++;return playCur()}
+  playing.range=range;$('#pvEmpty').hidden=true;$('#pvInfo').textContent=`${playing.i+1}/${playing.list.length} · ${c.title} · ${p.name}`;
+  const go=()=>{pv.currentTime=range?c.s:0;pv.play().catch(()=>{})};
+  if(pv.src!==u){pv.src=u;pv.addEventListener('loadedmetadata',go,{once:true})}else go();
+  for(const el of $$('#clips .clip.on'))el.classList.remove('on');for(const el of $$(`#clips .clip[data-id="${c.id}"]`))el.classList.add('on')}
+function next(){if(!playing)return;playing.i++;playCur()}
+function stopPlay(){pv.pause();playing=null;for(const el of $$('#clips .clip.on'))el.classList.remove('on')}
+pv.ontimeupdate=()=>{if(playing?.range){const c=playing.list[playing.i]?.c;if(c&&pv.currentTime>=c.e)next()}};
+pv.onended=()=>next();
+$('#playAll').onclick=()=>{const l=selected();if(!l.length){toast('No hay cortes seleccionados');return}playList(l)};
+$('#stopAll').onclick=stopPlay;
+
+/* ---------- exportar ---------- */
+let dl=null;try{window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{})}catch(e){}
+async function saveFile(name,data,type){
+  try{if(dl){await dl.save({filename:name,data:new Blob([data],{type})});toast('Guardado: '+name);return}}catch(e){toast('No se pudo descargar');return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('#expSel').onclick=()=>{const l=selected();if(!l.length){toast('No hay cortes seleccionados');return}
+  $('#expInfo').textContent=`${l.length} cortes seleccionados.`+(rootOk?' «Copiar a una carpeta» los pone en la carpeta que elijas, ordenados por jugada, con el informe.':' En la vista previa no se pueden copiar vídeos: usa el script (necesita ffmpeg) o la lista.');
+  $('#xFolder').hidden=!rootOk;$('#xOut').hidden=$('#xCopy').hidden=true;$('#ovExp').hidden=false};
+$('#xClose').onclick=()=>$('#ovExp').hidden=true;
+$('#xFolder').onclick=async()=>{let dest;try{dest=await window.showDirectoryPicker({id:'futsalexp',mode:'readwrite'})}catch(e){return}
+  const l=selected();let ok=0,miss=0;$('#expInfo').textContent='Copiando…';
+  for(const {c,p} of l){const f=await clipFile(p,c);if(!f){miss++;continue}
+    const sub=await dest.getDirectoryHandle(fname(cat(c.cat)?.n||'Otros'),{create:true});
+    await writeFile(sub,fname(p.name)+' - '+f.name,f);ok++;$('#expInfo').textContent=`Copiando… ${ok}/${l.length}`}
+  await writeFile(dest,'informe.html',reportHTML(l));
+  $('#expInfo').textContent=`Hecho: ${ok} cortes copiados en «${dest.name}» con su informe.`+(miss?` ${miss} aún no estaban cortados.`:'')};
+function buildScript(win){const l=selected();const enc=S.opt.mode==='enc'?'-c:v libx264 -preset veryfast -crf 20 -c:a aac':'-c copy -avoid_negative_ts make_zero';const L=[];const ds=new Set();
+  L.push(...(win?['@echo off','chcp 65001 >nul','REM Guarda este .bat junto a los videos y ejecutalo (necesita ffmpeg)','if not exist "Cortes" mkdir "Cortes"']:['#!/bin/sh','# Guarda este .sh junto a los videos: sh cortes.sh (necesita ffmpeg)','mkdir -p "Cortes"']));
+  for(const {c,p} of l){const d='Cortes/'+slug(cat(c.cat)?.n);if(!ds.has(d)){ds.add(d);L.push(win?`if not exist "${d.replace('/','\\')}" mkdir "${d.replace('/','\\')}"`:`mkdir -p "${d}"`)}
+    const out=`${d}/${slug(p.name)}_${String(c.n||1).padStart(3,'0')}_${slug(c.title)}.mp4`;
+    L.push(`ffmpeg -hide_banner -loglevel error -y -ss ${c.s.toFixed(2)} -i "${(p.video||'VIDEO.mp4').replace(/"/g,'')}" -t ${(c.e-c.s).toFixed(2)} ${enc} "${win?out.replace(/\//g,'\\'):out}"`)}
+  L.push(win?'echo Listo & pause':'echo Listo');return L.join(win?'\r\n':'\n')}
+const showScript=(s,name)=>{$('#xOut').hidden=$('#xCopy').hidden=false;$('#xOut').value=s;saveFile(name,s,'text/plain')};
+$('#xBat').onclick=()=>showScript(buildScript(true),'cortes_futsal.bat');
+$('#xSh').onclick=()=>showScript(buildScript(false),'cortes_futsal.sh');
+$('#xCsv').onclick=()=>{const l=selected();const rows=[['proyecto','rival','jugada','titulo','inicio','fin','duracion_s','etiquetas','archivo',...S.rf.map(f=>f.n)],...l.map(({c,p})=>[p.name,p.rival,cat(c.cat)?.n,c.title,fmt(c.s),fmt(c.e),(c.e-c.s).toFixed(1),clipTags(c).join(' | '),c.file||'',...S.rf.map(f=>c.r?.[f.id]??'')])];
+  saveFile('cortes_futsal.csv','﻿'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n'),'text/csv')};
+$('#xCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#xOut').value);toast('Copiado')}catch(e){$('#xOut').select()}};
+$('#jExp').onclick=()=>saveFile('futsal_cortes_'+new Date().toLocaleDateString('sv')+'.json',JSON.stringify(S,null,1),'application/json');
+$('#jImpBtn').onclick=()=>$('#jImp').click();
+$('#jImp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.cats)throw 0;
+  if(d.matches&&!d.projects){d.projects=d.matches.map(m=>({id:m.id,name:m.name,rival:m.rival||'',date:m.date||'',video:m.file||'',clips:(d.clips||[]).filter(c=>c.m===m.id).map(c=>({...c,title:c.title||''}))}))}
+  S={...S,...d,opt:{...S.opt,...(d.opt||{})}};S.projects=S.projects||[];saveAll();renderAll();showVideo();toast('Importado')}catch(err){toast('Ese archivo no es válido')}e.target.value=''};
+
+/* ---------- informes ---------- */
+const opts=f=>String(f.o||'').split(',').map(x=>x.trim()).filter(Boolean);
+const fieldsFor=c=>S.rf.filter(f=>{const o=tagsOf(f.only);return !o.length||o.includes((cat(c.cat)?.n||'').toLowerCase())});
+function fieldHTML(f,c,p){const v=c.r?.[f.id]??'';const a=`data-f="${f.id}" data-c="${c.id}" data-p="${p.id}"`;
+  const sel=list=>`<select ${a}><option value=""></option>${list.map(o=>`<option ${String(o)===String(v)?'selected':''}>${esc(o)}</option>`).join('')}${v&&!list.map(String).includes(String(v))?`<option selected>${esc(v)}</option>`:''}</select>`;
+  if(f.ty==='opt')return sel(opts(f));if(f.ty==='score')return sel([1,2,3,4,5]);if(f.ty==='yn')return sel(['Sí','No']);
+  if(f.ty==='long')return `<textarea ${a}>${esc(v)}</textarea>`;return `<input ${a} value="${esc(v)}">`}
+const repForm=(c,p)=>`<div class="rep">${fieldsFor(c).map(f=>`<label class="${f.ty==='long'?'w':''}">${esc(f.n)}${fieldHTML(f,c,p)}</label>`).join('')}</div>`;
+let rT;
+document.addEventListener('input',e=>{const el=e.target;if(!el.matches?.('.rep [data-f]'))return;const p=proj(el.dataset.p),c=p?.clips.find(x=>x.id===el.dataset.c);if(!c)return;
+  c.r=c.r||{};c.r[el.dataset.f]=el.value;clearTimeout(rT);rT=setTimeout(()=>{save(p);if(!$('#v-informes').hidden)renderSum()},400)});
+function renderSum(){const l=selected();$('#nRep').textContent=l.length;
+  $('#rSum').innerHTML=S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id).map(x=>x.c);if(!cl.length)return'';
+    const parts=fieldsFor(cl[0]).map(f=>{
+      if(f.ty==='score'){const v=cl.map(c=>+c.r?.[f.id]).filter(Boolean);return v.length?`<div>${esc(f.n)}: <b style="font-size:18px">${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)}</b> / 5</div>`:''}
+      if(f.ty==='opt'||f.ty==='yn'){const cnt={};for(const c of cl){const v=c.r?.[f.id];if(v)cnt[v]=(cnt[v]||0)+1}const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!ks.length)return'';
+        return `<div style="margin-top:6px"><small class="hint">${esc(f.n)}</small>${ks.map(x=>`<div style="display:grid;grid-template-columns:minmax(0,1fr) 3em;font-size:13px"><span>${esc(x)}</span><span style="text-align:right">${cnt[x]}</span></div><div class="meter"><i style="width:${cnt[x]/cl.length*100}%"></i></div>`).join('')}</div>`}
+      return''}).join('');
+    return `<div class="card" style="--c:${esc(k.c)}"><h3>${esc(k.n)}</h3><b>${cl.length}</b> ${cl.length===1?'corte':'cortes'} · ${cl.filter(hasRep).length} con informe${parts}</div>`}).join('')||'<p class="hint">No hay cortes seleccionados.</p>'}
+function renderReports(){renderSum();const l=selected();
+  $('#rList').innerHTML=S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)return'';
+    return `<h2 style="margin-top:16px">${esc(k.n)}</h2>`+cl.map(({c,p})=>`<div class="rcard" style="--c:${esc(k.c)}"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival?' vs '+esc(p.rival):''}${clipTags(c).length?' · '+clipTags(c).map(esc).join(', '):''}</small></h3>${repForm(c,p)}</div>`).join('')}).join('')}
+function reportHTML(l){const body=S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)return'';
+  return `<h2 style="border-bottom:3px solid ${esc(k.c)}">${esc(k.n)} (${cl.length})</h2>`+cl.map(({c,p})=>`<div class="c"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival?' vs '+esc(p.rival):''} · ${clipTags(c).map(esc).join(', ')}</small></h3><table>${fieldsFor(c).map(f=>`<tr><th>${esc(f.n)}</th><td>${esc(c.r?.[f.id]||'—').replace(/\n/g,'<br>')}</td></tr>`).join('')}</table></div>`).join('')}).join('');
+  return `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Informe de jugadas</title><style>body{font:15px/1.45 Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#111}h2{margin-top:28px;padding-bottom:4px}h3{margin:14px 0 4px}small{color:#666;font-weight:400}table{border-collapse:collapse;width:100%}th{text-align:left;width:30%;color:#444}th,td{border-bottom:1px solid #ddd;padding:4px 6px;vertical-align:top}.c{page-break-inside:avoid}</style><h1>Informe de jugadas</h1><p>${new Date().toLocaleDateString('es')} · ${l.length} cortes</p>${body}</html>`}
+function reportText(){const l=selected();const L=[];for(const k of S.cats){const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)continue;L.push('== '+k.n+' ('+cl.length+') ==');
+  for(const {c,p} of cl){L.push('- '+(c.title||k.n)+' ['+fmt(c.s)+'–'+fmt(c.e)+'] '+p.name+(p.rival?' vs '+p.rival:''));for(const f of fieldsFor(c)){const v=c.r?.[f.id];if(v)L.push('   '+f.n+': '+v)}}L.push('')}return L.join('\n')}
+$('#rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(reportText());toast('Informe copiado')}catch(e){toast('No se pudo copiar')}};
+$('#rHtml').onclick=()=>{const l=selected();if(!l.length){toast('No hay cortes seleccionados');return}saveFile('informe_jugadas_'+new Date().toLocaleDateString('sv')+'.html',reportHTML(l),'text/html')};
+
+/* ---------- ajustes ---------- */
+function renderCfg(){
+  $('#catRows').innerHTML=S.cats.map(c=>`<tr data-id="${c.id}"><td><input class="k" data-f="k" maxlength="1" value="${esc(c.k)}"></td><td><input data-f="n" value="${esc(c.n)}"></td><td><input data-f="c" type="color" value="${esc(c.c)}"></td><td><input data-f="t" value="${esc(c.t)}"></td><td><button data-del>✕</button></td></tr>`).join('');
+  $('#tkRows').innerHTML=S.tks.map(c=>`<tr data-id="${c.id}"><td><input class="k" data-f="k" maxlength="1" value="${esc(c.k)}"></td><td><input data-f="t" value="${esc(c.t)}"></td><td><button data-del>✕</button></td></tr>`).join('');
+  const T={text:'Texto corto',long:'Texto largo',opt:'Opciones',score:'Nota 1–5',yn:'Sí / No'};
+  $('#rfRows').innerHTML=S.rf.map(f=>`<tr data-id="${f.id}"><td><input data-f="n" value="${esc(f.n)}"></td><td><select data-f="ty">${Object.entries(T).map(([k,v])=>`<option value="${k}" ${f.ty===k?'selected':''}>${v}</option>`).join('')}</select></td><td><input data-f="o" value="${esc(f.o)}" ${f.ty==='opt'?'':'disabled placeholder="—"'}></td><td><input data-f="only" value="${esc(f.only||'')}" placeholder="todas"></td><td><button data-del>✕</button></td></tr>`).join('');
+  $('#oRedo').value=S.opt.redo;$('#oMode').value=S.opt.mode;$('#oDays').value=S.opt.archDays;$('#oGB').value=S.opt.archGB}
+const RESERVED=[' ','+','-','=','v','c'];
+function bindTable(sel,arr){
+  $(sel).oninput=e=>{const f=e.target.dataset.f;if(!f)return;const o=S[arr].find(c=>c.id===e.target.closest('tr').dataset.id);let v=e.target.value;
+    if(f==='k'){v=v.toLowerCase();if([' ','+','-','='].includes(v)){toast('Esa tecla está reservada');e.target.value='';return}
+      const dup=[...S.cats,...S.tks].find(c=>c!==o&&(c.k||'').toLowerCase()===v);if(v&&dup)toast('Ojo: la tecla '+v.toUpperCase()+' ya la usa «'+(dup.n||dup.t)+'»')}
+    o[f]=(f==='pre'||f==='post')?Math.max(0,+v||0):v;save();renderPad();if(f==='ty')renderCfg()};
+  $(sel).onclick=e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('tr').dataset.id;
+    const used=arr==='cats'?allClips().some(({c})=>c.cat===id):arr==='rf'?allClips().some(({c})=>c.r?.[id]):false;
+    if(used&&e.target.dataset.ok!=='1'){e.target.dataset.ok='1';e.target.textContent=arr==='cats'?'Tiene cortes. ¿Borrar tecla?':'Tiene datos. ¿Borrar?';return}
+    S[arr]=S[arr].filter(c=>c.id!==id);save();renderAll()}}
+bindTable('#catRows','cats');bindTable('#tkRows','tks');bindTable('#rfRows','rf');
+$('#addCat').onclick=()=>{S.cats.push({id:uid(),k:'',n:'Nueva jugada',c:'#868e96',t:''});save();renderAll()};
+$('#addTk').onclick=()=>{S.tks.push({id:uid(),k:'',t:'nueva etiqueta'});save();renderAll()};
+$('#addRf').onclick=()=>{S.rf.push({id:uid(),n:'Nuevo campo',ty:'text',o:''});save();renderAll()};
+$('#oRedo').oninput=e=>{S.opt.redo=Math.max(0,+e.target.value||0);save()};
+$('#oMode').onchange=e=>{S.opt.mode=e.target.value;save()};
+$('#oDays').oninput=e=>{S.opt.archDays=Math.max(1,+e.target.value||7);save();checkArch()};
+$('#oGB').oninput=e=>{S.opt.archGB=Math.max(0.5,+e.target.value||4);save();checkArch()};
+
+
+/* ---------- archivar en este PC ---------- */
+const gb=b=>(b/1e9).toFixed(b<1e9?2:1).replace('.',',')+' GB';
+async function sizeTree(d){let t=0;for await(const [,h] of d.entries())t+=h.kind==='file'?(await h.getFile()).size:await sizeTree(h);return t}
+async function measure(){if(!rootOk)return;usage=0;
+  for(const p of S.projects){let b=0;try{b=await sizeTree(await dirs[p.id].getDirectoryHandle('Cortes'))}catch(e){}usageBy[p.id]=b;usage+=b}
+  renderProjects();checkArch()}
+function checkArch(){
+  $('#archRow').hidden=!rootOk;if(!rootOk){$('#archWarn').hidden=true;return}
+  $('#usage').textContent='Cortes en OneDrive: '+gb(usage)+' (el plan gratis tiene 5 GB).';
+  const days=(Date.now()-(S.opt.lastArch||Date.now()))/864e5;const pend=S.projects.some(p=>usageBy[p.id]>0);
+  const why=usage>S.opt.archGB*1e9?`Los cortes ya ocupan ${gb(usage)} en OneDrive.`:days>=S.opt.archDays?`Hace ${Math.floor(days)} días que no archivas.`:'';
+  $('#archWarn').hidden=!(pend&&why);
+  if(pend&&why){$('#archWarn').innerHTML=`<b>${esc(why)}</b> Pásalos a este PC para liberar OneDrive. <button class="pri" id="archNow">Archivar ahora</button>`;$('#archNow').onclick=openArch}}
+async function getArch(pick){
+  if(!arch){try{arch=await idb.get('arch')}catch(e){}}
+  if(arch&&!pick){try{let st=await arch.queryPermission({mode:'readwrite'});if(st!=='granted')st=await arch.requestPermission({mode:'readwrite'});if(st==='granted')return arch}catch(e){}}
+  try{arch=await window.showDirectoryPicker({id:'futsalarch',mode:'readwrite',startIn:'videos'});try{await idb.set('arch',arch)}catch(e){}return arch}catch(e){return null}}
+async function openArch(){
+  try{arch=arch||await idb.get('arch')}catch(e){}
+  $('#archDest').innerHTML=arch?`Carpeta de archivo en este PC: <b>${esc(arch.name)}</b>`:'Aún no has elegido la carpeta de archivo de este PC (por ejemplo Vídeos › Futsal archivo).';
+  $('#archDestBtn').textContent=arch?'Cambiar carpeta de archivo':'Elegir carpeta de archivo';
+  const l=S.projects.filter(p=>usageBy[p.id]>0);
+  $('#archList').innerHTML=l.length?l.map(p=>`<label style="display:flex;gap:8px;align-items:center;padding:6px 0"><input type="checkbox" value="${p.id}" checked style="min-height:0;width:18px;height:18px"> ${esc(p.name)} <span class="hint" style="margin:0">· ${gb(usageBy[p.id])}</span></label>`).join(''):'<p class="hint">No hay cortes en OneDrive pendientes de archivar.</p>';
+  $('#archMsg').textContent='';$('#archGo').disabled=!l.length;$('#ovArch').hidden=false}
+$('#archBtn').onclick=openArch;
+$('#archClose').onclick=()=>$('#ovArch').hidden=true;
+$('#archDestBtn').onclick=async()=>{if(await getArch(true))openArch()};
+async function copyTree(src,dst,st){for await(const [n,h] of src.entries()){
+  if(h.kind==='directory')await copyTree(h,await dst.getDirectoryHandle(n,{create:true}),st);
+  else{const f=await h.getFile();await writeFile(dst,n,f);const chk=await (await dst.getFileHandle(n)).getFile();if(chk.size!==f.size)throw new Error('la copia de «'+n+'» no está completa');st.n++;st.b+=f.size;$('#archMsg').textContent=`Copiando… ${st.n} cortes (${gb(st.b)})`}}}
+$('#archGo').onclick=async()=>{
+  const ids=$$('#archList input:checked').map(i=>i.value);if(!ids.length)return;
+  const a=await getArch(false);if(!a){toast('Elige la carpeta de archivo');return}
+  $('#archGo').disabled=true;const st={n:0,b:0};let fails=0;
+  for(const id of ids){const p=proj(id);if(!p||!dirs[p.id])continue;
+    try{const src=await dirs[p.id].getDirectoryHandle('Cortes');const folder=fname(p.folder||p.name);const dst=await a.getDirectoryHandle(folder,{create:true});
+      await copyTree(src,await dst.getDirectoryHandle('Cortes',{create:true}),st);
+      const l=p.clips.map(c=>({c,p}));await writeFile(dst,'informe.html',reportHTML(l));
+      await dirs[p.id].removeEntry('Cortes',{recursive:true});
+      for(const c of p.clips)if(c.file)c.arch=true;p.archived=Date.now();p.archFolder=folder;
+      await writeFile(dst,'proyecto.json',projJSON(p));await writeFile(dirs[p.id],'informe.html',reportHTML(l));save(p)}
+    catch(e){fails++;toast('No se archivó «'+p.name+'»: '+e.message)}}
+  S.opt.lastArch=Date.now();save();
+  $('#archMsg').textContent=`Hecho: ${st.n} cortes (${gb(st.b)}) pasados a «${a.name}»`+(fails?`. ${fails} proyectos con error: siguen en OneDrive.`:'. OneDrive liberado.');
+  $('#archGo').disabled=false;await measure();renderClips()};
+/* ---------- vistas ---------- */
+function go(v){for(const b of $$('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
+  for(const s of $$('main>section'))s.hidden=s.id!=='v-'+v;
+  if(v!=='analizar'&&!rec)vid.pause();if(v!=='cortes')pv.pause();if(v==='informes')renderReports()}
+$('.tabs').onclick=e=>{const v=e.target.dataset.v;if(v)go(v)};
+function renderAll(){renderProjects();renderPad();renderCfg();renderClips();renderRate();renderRec()}
+renderAll();showVideo();initRoot();
+if(S.projects.length)go('analizar');
+}
+</script>
+</body>
+</html>
