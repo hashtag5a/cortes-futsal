@@ -98,7 +98,7 @@ details.dd{position:relative}
 details.dd>summary{list-style:none;cursor:pointer;background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:40px;display:flex;align-items:center;gap:6px}
 details.dd>summary::after{content:"▾";margin-left:4px}
 details.dd>div{position:absolute;z-index:6;top:calc(100% + 4px);left:0;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:6px;min-width:240px;max-height:340px;overflow:auto;box-shadow:0 8px 24px #0004}
-details.dd label{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+details.dd label{display:flex;flex-direction:row;gap:8px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer;color:var(--ink);font-size:15px;white-space:nowrap}
 details.dd label:hover{background:var(--pan2)}
 details.dd input{min-height:0;width:18px;height:18px}
 .rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;padding:8px 0 4px;grid-column:1/-1}
@@ -269,7 +269,7 @@ details.dd input{min-height:0;width:18px;height:18px}
 
 <div class="ov" id="ovRoot" hidden><div class="box">
   <h2>¿Con qué equipo trabajas?</h2>
-  <p>Elige la carpeta de tu equipo dentro de tu <b>OneDrive</b> (por ejemplo <i>OneDrive › Análisis futsal</i>). Ahí se guardan los proyectos, los vídeos, los cortes y la base de datos, y se sincronizan solos.</p>
+  <p>Elige la carpeta de tu equipo dentro de tu <b>OneDrive</b> (por ejemplo <i>OneDrive › Análisis futsal</i>). Ahí se guardan los proyectos, los cortes y la base de datos, y se sincronizan solos. El partido completo se queda en tu PC.</p>
   <p class="hint" id="rootLast" hidden></p>
   <div class="row"><button id="rOther">Elegir carpeta</button><button class="pri" id="rLast" hidden>Continuar</button></div>
   <p class="hint">Si no ves OneDrive, abre la app de OneDrive del PC e inicia sesión con la cuenta del equipo. Úsala en Chrome o Edge.</p>
@@ -380,7 +380,7 @@ $('#rLast').onclick=async()=>{try{if(await root.requestPermission({mode:'readwri
 $('#teamBtn').onclick=()=>askRoot();
 function renderRootInfo(){
   $('#rootInfo').innerHTML=!FS?'Vista previa: los proyectos se guardan solo en este navegador.':
-    root?(rootOk?`Carpeta de trabajo: <b>${esc(root.name)}</b>. Cada proyecto es una subcarpeta con su vídeo, sus cortes por jugada y su informe.`:`Carpeta de trabajo: <b>${esc(root.name)}</b>. Dale permiso otra vez con el botón de arriba.`):
+    root?(rootOk?`Carpeta de trabajo: <b>${esc(root.name)}</b>. Cada proyecto es una subcarpeta con sus cortes por jugada, sus datos y su informe. El partido completo se queda en el PC.`:`Carpeta de trabajo: <b>${esc(root.name)}</b>. Dale permiso otra vez con el botón de arriba.`):
     'Elige la carpeta de tu equipo en OneDrive. Ahí se crea una carpeta por proyecto.';
   $('#pickRoot').textContent=root?'Cambiar carpeta de trabajo':'Elegir carpeta de trabajo';
   $('#teamBtn').hidden=!(FS&&rootOk);if(rootOk)$('#teamBtn').textContent='📁 '+root.name;
@@ -664,12 +664,12 @@ function renderSum(){const l=selected();$('#nRep').textContent=l.length;
     return `<div class="card" style="--c:${esc(k.c)}"><h3>${esc(k.n)}</h3><b>${cl.length}</b> ${cl.length===1?'corte':'cortes'} · ${cl.filter(hasRep).length} con informe${parts}</div>`}).join('')||'<p class="hint">No hay cortes seleccionados.</p>'}
 function renderReports(){renderSum();const l=selected();
   $('#rList').innerHTML=S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)return'';
-    return `<h2 style="margin-top:16px">${esc(k.n)}</h2>`+cl.map(({c,p})=>`<div class="rcard" style="--c:${esc(k.c)}"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival?' vs '+esc(p.rival):''}${clipTags(c).length?' · '+clipTags(c).map(esc).join(', '):''}</small></h3>${repForm(c,p)}</div>`).join('')}).join('')}
+    return `<h2 style="margin-top:16px">${esc(k.n)}</h2>`+cl.map(({c,p})=>`<div class="rcard" style="--c:${esc(k.c)}"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival&&!p.name.includes(p.rival)?' vs '+esc(p.rival):''}${clipTags(c).length?' · '+clipTags(c).map(esc).join(', '):''}</small></h3>${repForm(c,p)}</div>`).join('')}).join('')}
 function reportHTML(l){const body=S.cats.map(k=>{const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)return'';
-  return `<h2 style="border-bottom:3px solid ${esc(k.c)}">${esc(k.n)} (${cl.length})</h2>`+cl.map(({c,p})=>`<div class="c"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival?' vs '+esc(p.rival):''} · ${clipTags(c).map(esc).join(', ')}</small></h3><table>${fieldsFor(c).map(f=>`<tr><th>${esc(f.n)}</th><td>${esc(c.r?.[f.id]||'—').replace(/\n/g,'<br>')}</td></tr>`).join('')}</table></div>`).join('')}).join('');
+  return `<h2 style="border-bottom:3px solid ${esc(k.c)}">${esc(k.n)} (${cl.length})</h2>`+cl.map(({c,p})=>`<div class="c"><h3>${esc(c.title||k.n)} <small>${fmt(c.s)}–${fmt(c.e)} · ${esc(p.name)}${p.rival&&!p.name.includes(p.rival)?' vs '+esc(p.rival):''} · ${clipTags(c).map(esc).join(', ')}</small></h3><table>${fieldsFor(c).map(f=>`<tr><th>${esc(f.n)}</th><td>${esc(c.r?.[f.id]||'—').replace(/\n/g,'<br>')}</td></tr>`).join('')}</table></div>`).join('')}).join('');
   return `<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Informe de jugadas</title><style>body{font:15px/1.45 Arial,sans-serif;max-width:900px;margin:24px auto;padding:0 16px;color:#111}h2{margin-top:28px;padding-bottom:4px}h3{margin:14px 0 4px}small{color:#666;font-weight:400}table{border-collapse:collapse;width:100%}th{text-align:left;width:30%;color:#444}th,td{border-bottom:1px solid #ddd;padding:4px 6px;vertical-align:top}.c{page-break-inside:avoid}</style><h1>Informe de jugadas</h1><p>${new Date().toLocaleDateString('es')} · ${l.length} cortes</p>${body}</html>`}
 function reportText(){const l=selected();const L=[];for(const k of S.cats){const cl=l.filter(x=>x.c.cat===k.id);if(!cl.length)continue;L.push('== '+k.n+' ('+cl.length+') ==');
-  for(const {c,p} of cl){L.push('- '+(c.title||k.n)+' ['+fmt(c.s)+'–'+fmt(c.e)+'] '+p.name+(p.rival?' vs '+p.rival:''));for(const f of fieldsFor(c)){const v=c.r?.[f.id];if(v)L.push('   '+f.n+': '+v)}}L.push('')}return L.join('\n')}
+  for(const {c,p} of cl){L.push('- '+(c.title||k.n)+' ['+fmt(c.s)+'–'+fmt(c.e)+'] '+p.name+(p.rival&&!p.name.includes(p.rival)?' vs '+p.rival:''));for(const f of fieldsFor(c)){const v=c.r?.[f.id];if(v)L.push('   '+f.n+': '+v)}}L.push('')}return L.join('\n')}
 $('#rCopy').onclick=async()=>{try{await navigator.clipboard.writeText(reportText());toast('Informe copiado')}catch(e){toast('No se pudo copiar')}};
 $('#rHtml').onclick=()=>{const l=selected();if(!l.length){toast('No hay cortes seleccionados');return}saveFile('informe_jugadas_'+new Date().toLocaleDateString('sv')+'.html',reportHTML(l),'text/html')};
 
