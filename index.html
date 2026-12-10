@@ -40,7 +40,8 @@ main{padding:12px max(2vw,12px)}
 .vwrap{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;display:grid;place-items:center}
 video{width:100%;height:100%;display:block}
 .empty{position:absolute;color:#aab;text-align:center;padding:20px}
-.recb{position:absolute;top:10px;left:10px;background:var(--rec);color:#fff;font-weight:700;padding:4px 10px;border-radius:6px;font-family:"Barlow Condensed";font-size:20px;display:flex;gap:8px;align-items:center}
+#stopRec{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:15;background:var(--rec);border-color:var(--rec);color:#fff;font:700 22px "Barlow Condensed",sans-serif;padding:14px 28px;border-radius:999px;box-shadow:0 6px 20px #0006;min-width:240px}
+.recb{cursor:pointer;position:absolute;top:10px;left:10px;background:var(--rec);color:#fff;font-weight:700;padding:4px 10px;border-radius:6px;font-family:"Barlow Condensed";font-size:20px;display:flex;gap:8px;align-items:center}
 .recb::before{content:"";width:12px;height:12px;border-radius:50%;background:#fff;animation:bl 1s infinite}
 @keyframes bl{50%{opacity:.2}}
 @media(prefers-reduced-motion:reduce){.recb::before,.flash{animation:none!important}}
@@ -158,7 +159,7 @@ details.dd input{min-height:0;width:18px;height:18px}
         <button id="loadVid" title="Elegir el vídeo de este proyecto">Vídeo…</button>
       </div>
       <div class="pad" id="pad"></div>
-      <p class="hint">Pulsa la <b>tecla de una jugada</b> para empezar a grabar y <b>Espacio</b> para parar. Sin grabar, Espacio es play/pausa. <b>← →</b> ±5 s (con Mayús ±1 s) · <b>+ / −</b> velocidad · las teclas de etiqueta extra marcan el corte que grabas o el último.</p>
+      <p class="hint">Pulsa la <b>tecla o el botón de una jugada</b> para empezar a grabar y <b>Espacio</b> (o el botón rojo «Parar») para parar. Sin grabar, Espacio es play/pausa. <b>← →</b> ±5 s (con Mayús ±1 s) · <b>+ / −</b> velocidad · las teclas de etiqueta extra marcan el corte que grabas o el último.</p>
     </div>
     <div class="card">
       <h2>Cortes de este proyecto</h2>
@@ -284,6 +285,7 @@ details.dd input{min-height:0;width:18px;height:18px}
   <div class="row"><button id="archDestBtn">Elegir carpeta de archivo</button><button id="archClose">Cerrar</button><button class="pri" id="archGo">Archivar</button></div>
 </div></div>
 
+<button id="stopRec" hidden>■ Parar</button>
 <input type="file" id="vFile" accept="video/*" hidden>
 <div class="toast" id="toast"></div>
 
@@ -458,16 +460,17 @@ function renderMarks(){const p=cur(),D=vid.duration;if(!p||!D){$('#marks').inner
 /* ---------- grabar ---------- */
 let rec=null;
 function renderPad(){$('#pad').innerHTML=S.cats.map(c=>`<button data-id="${c.id}" style="--c:${esc(c.c)}" class="${rec?.cat===c.id?'on':''}"><kbd>${esc((c.k||'').toUpperCase())}</kbd><span>${esc(c.n)}</span></button>`).join('')}
-$('#pad').onclick=e=>{const b=e.target.closest('button');if(b)startRec(cat(b.dataset.id))};
+$('#pad').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(rec&&rec.cat===b.dataset.id){stopRec();return}startRec(cat(b.dataset.id))};
+$('#stopRec').onclick=()=>{if(rec)stopRec()};$('#recb').onclick=()=>{if(rec)stopRec()};
 function startRec(c){
   const p=cur();if(!p||!vid.src){toast('Carga primero el vídeo del proyecto');return}
   if(rec){toast('Ya estás grabando «'+(cat(rec.cat)?.n||'')+'». Pulsa Espacio para parar');return}
   rec={cat:c.id,t0:vid.currentTime,s:vid.currentTime,x:[]};
   if(vid.paused)vid.play();renderPad();renderRec();renderMarks()}
-function renderRec(){const b=$('#recb');if(!rec){b.hidden=true;return}b.hidden=false;b.textContent=(cat(rec.cat)?.n||'')+' · '+fmt(vid.currentTime-rec.s);
+function renderRec(){const b=$('#recb');$('#stopRec').hidden=!rec||$('#v-analizar').hidden||!$('#ovSave').hidden;if(!rec){b.hidden=true;return}$('#stopRec').textContent='■ Parar · '+fmt(vid.currentTime-rec.s);b.hidden=false;b.textContent=(cat(rec.cat)?.n||'')+' · '+fmt(vid.currentTime-rec.s);
   const m=$('#recMark');if(m&&vid.duration)m.style.width=Math.max(0,vid.currentTime-rec.s)/vid.duration*100+'%'}
 function space(){if(rec)stopRec();else if(vid.src)vid.paused?vid.play():vid.pause()}
-function stopRec(){vid.pause();const c=cat(rec.cat);rec.e=vid.currentTime;if(rec.e-rec.s<0.5){toast('Corte demasiado corto: no se guarda');closeSave(false);return}
+function stopRec(){$('#stopRec').hidden=true;vid.pause();const c=cat(rec.cat);rec.e=vid.currentTime;if(rec.e-rec.s<0.5){toast('Corte demasiado corto: no se guarda');closeSave(false);return}
   $('#saveBox').style.setProperty('--c',c.c);$('#sTitle').textContent='Guardar corte · '+c.n;
   $('#sInfo').textContent=fmt(rec.s)+' – '+fmt(rec.e)+' ('+Math.round(rec.e-rec.s)+' s)'+(rec.x.length?' · '+rec.x.join(', '):'');
   const n=(cur().clips.filter(x=>x.cat===c.id).length+1);
@@ -748,7 +751,7 @@ $('#archGo').onclick=async()=>{
 /* ---------- vistas ---------- */
 function go(v){for(const b of $$('.tabs button'))b.setAttribute('aria-selected',b.dataset.v===v);
   for(const s of $$('main>section'))s.hidden=s.id!=='v-'+v;
-  if(v!=='analizar'&&!rec)vid.pause();if(v!=='cortes')pv.pause();if(v==='informes')renderReports()}
+  if(v!=='analizar'&&!rec)vid.pause();if(v!=='cortes')pv.pause();if(v==='informes')renderReports();renderRec()}
 $('.tabs').onclick=e=>{const v=e.target.dataset.v;if(v)go(v)};
 function renderAll(){renderProjects();renderPad();renderCfg();renderClips();renderRate();renderRec()}
 renderAll();showVideo();initRoot();
