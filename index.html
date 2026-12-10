@@ -139,6 +139,8 @@ details.dd input{min-height:0;width:18px;height:18px}
     <div class="row"><h2 style="margin-right:auto">Proyectos</h2><button class="pri big" id="newProj">+ Nuevo proyecto</button></div>
     <p class="hint" id="rootInfo"></p>
     <div class="row" id="rootRow" hidden><button id="pickRoot">Elegir carpeta de trabajo</button></div>
+    <div class="row" id="mobRow" hidden><button class="pri" id="sendMarks">Enviar marcas al PC</button><span class="hint">Manda las jugadas marcadas del proyecto abierto (por WhatsApp, OneDrive, correo…). En el PC se abren con «Importar marcas del móvil» y se cortan solas.</span></div>
+    <div class="row" id="impRow" hidden><button id="impMarksBtn">Importar marcas del móvil</button><input type="file" id="impMarks" accept=".json,application/json" hidden><span class="hint">Abre el archivo de marcas que te enviaste desde el móvil.</span></div>
     <div class="banner" id="archWarn" hidden></div>
     <div class="row" id="archRow" hidden><button id="archBtn">Archivar en este PC…</button><span class="hint" id="usage"></span></div>
     <div class="pcards" id="pcards"></div>
@@ -162,7 +164,7 @@ details.dd input{min-height:0;width:18px;height:18px}
       <p class="hint">Pulsa la <b>tecla o el botón de una jugada</b> para empezar a grabar y <b>Espacio</b> (o el botón rojo «Parar») para parar. Sin grabar, Espacio es play/pausa. <b>← →</b> ±5 s (con Mayús ±1 s) · <b>+ / −</b> velocidad · las teclas de etiqueta extra marcan el corte que grabas o el último.</p>
     </div>
     <div class="card">
-      <h2>Cortes de este proyecto</h2>
+      <div class="row" style="margin:0"><h2 style="margin-right:auto">Cortes de este proyecto</h2><button class="pri" id="sendMarks2" hidden>Enviar marcas al PC</button></div>
       <div class="list" id="pclips"></div>
     </div>
   </div>
@@ -365,7 +367,10 @@ async function scanRoot(){
 }
 async function uniqueDir(name){let n=fname(name),i=1;while(true){try{await root.getDirectoryHandle(n);n=fname(name)+' ('+(++i)+')'}catch(e){return n}}}
 async function initRoot(){
-  if(!FS){$('#noFs').hidden=false;renderRootInfo();return}
+  if(!FS){$('#noFs').hidden=false;$('#mobRow').hidden=false;$('#sendMarks2').hidden=false;
+    if(window.self===window.top)$('#noFs').innerHTML='<b>Modo marcar</b> (móvil, tablet, Safari o Firefox): este navegador no puede guardar en carpetas. Marca aquí las jugadas y luego pulsa <b>«Enviar marcas al PC»</b>. En el PC (Chrome o Edge) ábrelas con «Importar marcas del móvil» y se cortan y guardan en OneDrive.';
+    renderRootInfo();return}
+  $('#impRow').hidden=false;
   $('#rootRow').hidden=false;
   try{root=await idb.get('root')}catch(e){}
   if(root){const st=await root.queryPermission({mode:'readwrite'}).catch(()=>'denied');
@@ -440,7 +445,29 @@ async function showVideo(ask){
     $('#noVid').innerHTML=!p?'Crea un proyecto en «Proyectos».':h?`El vídeo <b>${esc(p.video)}</b> está en este PC.<br><button class="pri" id="reopen">Abrir el vídeo</button>`:p.video?`Pulsa <b>Vídeo…</b> y elige <b>${esc(p.video)}</b> (está en el PC donde se analizó).`:'Pulsa <b>Vídeo…</b> para elegir el vídeo del partido.';
     const r=$('#reopen');if(r)r.onclick=()=>showVideo(true)}
   renderMarks()}
-$('#loadVid').onclick=async()=>{const p=cur();if(!p){toast('Crea antes un proyecto');return}const r=await pickVideo();if(r){setVideo(p,r.file,r.handle);showVideo();renderProjects()}};
+$('#loadVid').onclick=async()=>{const p=cur();if(!p){toast('Crea antes un proyecto');return}const r=await pickVideo();if(r){setVideo(p,r.file,r.handle);showVideo();renderProjects();cutPending(p)}};
+function cutPending(p){const l=p.clips.filter(c=>!c.file&&!c.arch&&c.st!=='cola'&&c.st!=='cortando');if(!rootOk||!l.length)return;for(const c of l)enqueue(p,c);toast('Cortando '+l.length+(l.length===1?' jugada':' jugadas')+' de «'+p.name+'»')}
+async function sendMarks(){const p=cur();if(!p||!p.clips.length){toast('No hay jugadas marcadas en este proyecto');return}
+  const data={tipo:'marcas-cortes-futsal',v:1,enviado:Date.now(),cats:S.cats,tks:S.tks,rf:S.rf,proyecto:{...p,clips:p.clips.map(c=>({...c,st:'',file:''}))}};
+  const name='marcas_'+slug(p.name)+'.json';const txt=JSON.stringify(data);
+  try{const f=new File([txt],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Marcas · '+p.name});toast('Marcas enviadas');return}}catch(e){if(e.name==='AbortError')return}
+  await saveFile(name,txt,'application/json');toast('Guardado «'+name+'»: pásalo al PC')}
+$('#sendMarks').onclick=sendMarks;$('#sendMarks2').onclick=sendMarks;
+$('#impMarksBtn').onclick=async()=>{if(FS&&!rootOk){if(!(await pickRoot()))return;renderRootInfo()}$('#impMarks').click()};
+$('#impMarks').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let d;
+  try{d=JSON.parse(await f.text());if(d.tipo!=='marcas-cortes-futsal'||!d.proyecto)throw 0}catch(err){toast('Ese archivo no es de marcas');return}
+  for(const c of d.cats||[])if(!S.cats.some(x=>x.id===c.id))S.cats.push(c);
+  for(const r of d.rf||[])if(!S.rf.some(x=>x.id===r.id))S.rf.push(r);
+  for(const t of d.tks||[])if(!S.tks.some(x=>x.id===t.id))S.tks.push(t);
+  const src=d.proyecto;let p=proj(src.id),added=0;
+  if(p){for(const c of src.clips)if(!p.clips.some(x=>x.id===c.id)){p.clips.push(c);added++}}
+  else{p={...src,clips:src.clips};delete p.folder;added=p.clips.length;
+    if(rootOk){try{const dd=await root.getDirectoryHandle(await uniqueDir(p.name),{create:true});dirs[p.id]=dd;p.folder=dd.name}catch(err){toast('No se pudo crear la carpeta: '+err.message);return}}
+    S.projects.unshift(p)}
+  S.cur=p.id;save(p);save();renderAll();await showVideo();go('analizar');
+  toast(added+' jugadas importadas de «'+p.name+'»');
+  if(await videoFile(p))cutPending(p);
+  else setTimeout(()=>toast('Pulsa «Vídeo…» y elige '+(p.video?'«'+p.video+'»':'el vídeo del partido')+' para cortarlas'),2300)};
 
 /* ---------- reproductor ---------- */
 const RATES=[0.5,1,1.5,2,3,4];
