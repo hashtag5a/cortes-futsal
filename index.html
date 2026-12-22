@@ -87,9 +87,17 @@ textarea{width:100%;min-height:160px;font:13px/1.4 ui-monospace,monospace;backgr
 [hidden]{display:none!important}
 .ov{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:20;padding:16px}
 .box{background:var(--pan);color:var(--ink);border-radius:14px;padding:18px;width:min(520px,100%);border-top:6px solid var(--c,var(--acc))}
+#ovExp .box{max-height:calc(100dvh - 32px);overflow:auto}
 .box h2{margin-bottom:6px}
 .box input{width:100%}
 .box .row{justify-content:flex-end}
+.dest{display:grid;gap:8px;margin:12px 0}
+.dest>div{display:flex;gap:8px;align-items:center;background:var(--pan2);border:1px solid var(--line);border-radius:8px;padding:4px 10px}
+.dest label{flex:1;display:flex;gap:12px;align-items:center;padding:8px 0;cursor:pointer}
+.dest b{display:block;font-size:17px;overflow-wrap:anywhere}.dest small{display:block;color:var(--mut);font-size:13px}
+.dest input,.box .chk input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--acc)}
+.more{margin:10px 0}.more summary{cursor:pointer;color:var(--mut);font-size:14px;padding:6px 0}
+.box .chk{display:flex;gap:8px;align-items:center;font-size:14px}
 .pcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:10px}
 .pc{text-align:left;display:block;padding:14px;border-radius:12px;background:var(--pan);min-height:96px}
 .pc[aria-current=true]{border:2px solid var(--acc)}
@@ -153,7 +161,7 @@ details.dd input{min-height:0;width:18px;height:18px}
 </header>
 
 <main>
-<div class="banner" id="noFs" hidden>Estás en la <b>vista previa</b>: aquí puedes probarlo todo, pero el navegador no deja crear carpetas ni guardar los cortes como vídeos. Para eso abre la versión web completa en Chrome o Edge. Mientras, los cortes se pueden sacar con el script de «Cortes → Exportar».</div>
+<div class="banner" id="noFs" hidden>Estás en la <b>vista previa</b>: aquí puedes probarlo todo, pero el navegador no deja crear carpetas ni guardar los cortes como vídeos. Para eso abre la versión web completa en Chrome o Edge. Mientras, los cortes se pueden sacar con «Cortes → Guardar en…».</div>
 
 <section id="v-proyectos">
   <div class="card">
@@ -185,7 +193,7 @@ details.dd input{min-height:0;width:18px;height:18px}
       <p class="hint">Pulsa la <b>tecla o el botón de una jugada</b> para empezar a grabar y <b>Espacio</b> (o el botón rojo «Parar») para parar. Sin grabar, Espacio es play/pausa. <b>← →</b> ±5 s (con Mayús ±1 s) · <b>+ / −</b> velocidad · las teclas de etiqueta extra marcan el corte que grabas o el último.</p>
     </div>
     <div class="card">
-      <div class="row" style="margin:0"><h2 style="margin-right:auto">Cortes de este proyecto</h2><button class="pri" id="sendMarks2" hidden>Enviar marcas al PC</button></div>
+      <div class="row" style="margin:0"><h2 style="margin-right:auto">Cortes de este proyecto</h2><button id="saveProj">Guardar en…</button><button class="pri" id="sendMarks2" hidden>Enviar marcas al PC</button></div>
       <div class="list" id="pclips"></div>
     </div>
   </div>
@@ -200,7 +208,7 @@ details.dd input{min-height:0;width:18px;height:18px}
         <details class="dd" id="ddC"><summary id="sumC">Jugadas: todas</summary><div id="optC"></div></details>
         <details class="dd" id="ddT"><summary id="sumT">Etiquetas: ninguna</summary><div id="optT"></div></details>
       </div>
-      <div class="row"><b id="nSel">0 cortes</b><button class="pri" id="playAll">▶︎ Ver todos</button><button id="stopAll">■ Parar</button><button id="expSel">Exportar…</button></div>
+      <div class="row"><b id="nSel">0 cortes</b><button class="pri" id="playAll">▶︎ Ver todos</button><button id="stopAll">■ Parar</button><button id="expSel">Guardar en…</button></div>
       <div class="list" id="clips"></div>
     </div>
     <div class="card">
@@ -281,19 +289,21 @@ details.dd input{min-height:0;width:18px;height:18px}
 </div></div>
 
 <div class="ov" id="ovExp" hidden><div class="box">
-  <h2>Exportar selección</h2>
+  <h2>Guardar cortes en…</h2>
   <p class="hint" id="expInfo"></p>
-  <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
-    <button class="pri" id="xFolder">Copiar los cortes a una carpeta</button><button class="pri" id="xZip" hidden>Descargar cortes (.zip)</button>
-    <button id="xBat">Script Windows (.bat)</button><button id="xSh">Script Mac (.sh)</button><button id="xCsv">Lista CSV</button>
-  </div>
+  <div class="dest" id="xDest"></div>
+  <div class="row" style="justify-content:flex-start"><button id="xAdd">+ Añadir carpeta</button></div>
+  <label class="chk"><input type="checkbox" id="xRep" checked> Incluir el informe de las jugadas</label>
+  <div id="xRes" role="status"></div>
+  <details class="more"><summary>Más formatos</summary><div class="row" style="justify-content:flex-start">
+    <button id="xBat">Script Windows (.bat)</button><button id="xSh">Script Mac (.sh)</button><button id="xCsv">Lista CSV</button></div></details>
   <textarea id="xOut" readonly placeholder="Aquí aparece el script generado" hidden></textarea>
-  <div class="row"><button id="xCopy" hidden>Copiar</button><button id="xClose">Cerrar</button></div>
+  <div class="row"><button id="xCopy" hidden>Copiar</button><button id="xClose">Cerrar</button><button class="pri" id="xSave">Guardar</button></div>
 </div></div>
 
 <div class="ov" id="ovRoot" hidden><div class="box">
   <h2>¿Con qué equipo trabajas?</h2>
-  <p>Elige la carpeta de tu equipo dentro de tu <b>OneDrive</b> (por ejemplo <i>OneDrive › Análisis futsal</i>). Ahí se guardan los proyectos, los cortes y la base de datos, y se sincronizan solos. El partido completo se queda en tu PC.</p>
+  <p>Elige la carpeta de tu equipo dentro de tu <b>OneDrive</b> (por ejemplo <i>OneDrive › Análisis futsal</i>). Ahí se guardan los proyectos, los cortes y la base de datos, y se sincronizan solos. El partido completo se queda en tu PC. También vale cualquier otra carpeta del PC, por ejemplo la de Google Drive.</p>
   <p class="hint" id="rootLast" hidden></p>
   <div class="row"><button id="rOther">Elegir carpeta</button><button class="pri" id="rLast" hidden>Continuar</button></div>
   <p class="hint">Si no ves OneDrive, abre la app de OneDrive del PC e inicia sesión con la cuenta del equipo. Úsala en Chrome o Edge.</p>
@@ -407,8 +417,8 @@ async function scanRoot(){
 async function uniqueDir(name){let n=fname(name),i=1;while(true){try{await root.getDirectoryHandle(n);n=fname(name)+' ('+(++i)+')'}catch(e){return n}}}
 async function initRoot(){
   if(!FS){$('#noFs').hidden=false;$('#mobRow').hidden=false;$('#sendMarks2').hidden=false;
-    if(window.self!==window.top)$('#noFs').innerHTML='Estás en la <b>vista previa</b>: no se puede guardar en carpetas. Para usarla de verdad abre <b>https://hashtag5a.github.io/cortes-futsal/</b> en Chrome o Edge. Aquí puedes sacar los cortes con «Cortes → Exportar → Descargar cortes (.zip)».';
-    else if(!MOB)$('#noFs').innerHTML='<b>Este navegador (Safari o Firefox) no puede guardar en carpetas ni pedir la carpeta de OneDrive.</b> Lo mejor: abre la app en <b>Chrome o Edge</b> (también en Mac) y te pedirá la carpeta de OneDrive al entrar. Si sigues aquí: marca las jugadas normal y en «Cortes → Exportar» pulsa <b>«Descargar cortes (.zip)»</b>; luego descomprime el zip dentro de tu carpeta de OneDrive.';
+    if(window.self!==window.top)$('#noFs').innerHTML='Estás en la <b>vista previa</b>: no se puede guardar en carpetas. Para usarla de verdad abre <b>https://hashtag5a.github.io/cortes-futsal/</b> en Chrome o Edge. Aquí puedes sacar los cortes con «Cortes → Guardar en… → Archivo .zip».';
+    else if(!MOB)$('#noFs').innerHTML='<b>Este navegador (Safari o Firefox) no puede guardar en carpetas ni pedir la carpeta de OneDrive.</b> Lo mejor: abre la app en <b>Chrome o Edge</b> (también en Mac) y te pedirá la carpeta de OneDrive al entrar. Si sigues aquí: marca las jugadas normal y en «Cortes → Guardar en…» marca <b>«Archivo .zip»</b>; luego descomprime el zip dentro de tu carpeta de OneDrive.';
     else $('#noFs').innerHTML='<b>Modo marcar</b> (móvil, tablet, Safari o Firefox): este navegador no puede guardar en carpetas. Marca aquí las jugadas y luego pulsa <b>«Enviar marcas al PC»</b>. En el PC (Chrome o Edge) ábrelas con «Importar marcas del móvil» y se cortan y guardan en OneDrive.';
     renderRootInfo();return}
   $('#impRow').hidden=false;
@@ -686,19 +696,134 @@ let dl=null;try{window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{})}ca
 async function saveFile(name,data,type){
   try{if(dl){await dl.save({filename:name,data:new Blob([data],{type})});toast('Guardado: '+name);return}}catch(e){toast('No se pudo descargar');return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-$('#expSel').onclick=()=>{const l=selected();if(!l.length){toast('No hay cortes seleccionados');return}
-  $('#expInfo').textContent=`${l.length} cortes seleccionados.`+(rootOk?' «Copiar a una carpeta» los pone en la carpeta que elijas, ordenados por jugada, con el informe.':' En la vista previa no se pueden copiar vídeos: usa el script (necesita ffmpeg) o la lista.');
-  if(!rootOk)$('#expInfo').textContent=`${l.length} cortes seleccionados. «Descargar cortes (.zip)» los corta aquí mismo y baja un zip ordenado por proyecto y jugada, con el informe. Descomprímelo dentro de tu carpeta de OneDrive.`;
-  $('#xZip').hidden=rootOk;
-  $('#xFolder').hidden=!rootOk;$('#xOut').hidden=$('#xCopy').hidden=true;$('#ovExp').hidden=false};
-$('#xClose').onclick=()=>$('#ovExp').hidden=true;
-$('#xFolder').onclick=async()=>{let dest;try{dest=await window.showDirectoryPicker({id:'futsalexp',mode:'readwrite'})}catch(e){return}
-  const l=selected();let ok=0,miss=0;$('#expInfo').textContent='Copiando…';
-  for(const {c,p} of l){const f=await clipFile(p,c);if(!f){miss++;continue}
-    const sub=await dest.getDirectoryHandle(fname(cat(c.cat)?.n||'Otros'),{create:true});
-    await writeFile(sub,fname(p.name)+' - '+f.name,f);ok++;$('#expInfo').textContent=`Copiando… ${ok}/${l.length}`}
-  await writeFile(dest,'informe.html',reportHTML(l));
-  $('#expInfo').textContent=`Hecho: ${ok} cortes copiados en «${dest.name}» con su informe.`+(miss?` ${miss} aún no estaban cortados.`:'')};
+let xList=[],xBusy=false,xStop=false;
+const say=t=>{$('#xRes').textContent=t};
+// destinos marcados: se recuerdan en este navegador (cada PC tiene sus carpetas)
+let D={drive:true,zip:!FS};try{D={...D,...JSON.parse(localStorage.getItem('futsalcut.dest'))}}catch(e){}
+let xDirs=[]; // [{id,h,on}]
+const saveDest=()=>{try{localStorage.setItem('futsalcut.dest',JSON.stringify(D))}catch(e){}if(FS)idb.set('dests',xDirs).catch(()=>{})};
+function renderDest(){const row=(id,on,t,d,btn='')=>`<div><label><input type="checkbox" data-d="${id}" ${on?'checked':''}><span><b>${esc(t)}</b><small>${d}</small></span></label>${btn}</div>`;
+  $('#xDest').innerHTML=(DRIVE_ID?row('drive',D.drive,'Google Drive','Se suben a tu Drive, en «Cortes futsal».',gTok?'<button data-acc>Otra cuenta</button>':''):'')+
+    xDirs.map(x=>row(x.id,x.on,x.h.name,'Carpeta de este PC.',`<button data-rm="${x.id}" title="Quitar de esta lista (no borra nada)" aria-label="Quitar ${esc(x.h.name)} de la lista">✕</button>`)).join('')+
+    row('zip',D.zip,'Archivo .zip','Un solo archivo en Descargas, para enviarlo donde quieras.');
+  $('#xAdd').hidden=!FS;lockSave()}
+const anyDest=()=>(DRIVE_ID&&D.drive)||D.zip||xDirs.some(x=>x.on);
+function lockSave(){for(const b of $$('#ovExp button,#ovExp input'))if(b.id!=='xClose')b.disabled=xBusy;$('#xSave').disabled=xBusy||!anyDest();$('#xClose').textContent=xBusy?'Parar':'Cerrar'}
+async function openSave(l){if(!l.length){toast('No hay cortes que guardar');return}
+  xList=l;$('#expInfo').textContent=(l.length===1?'1 corte.':l.length+' cortes.')+' Marca uno o varios sitios.';say('');
+  if(FS)try{xDirs=await idb.get('dests')||[]}catch(e){}
+  $('#xOut').hidden=$('#xCopy').hidden=true;renderDest();$('#ovExp').hidden=false;if(DRIVE_ID)loadGIS().catch(()=>{})}
+$('#xDest').onchange=e=>{const d=e.target.dataset.d,on=e.target.checked;if(!d)return;if(d==='drive'||d==='zip')D[d]=on;else xDirs.find(x=>x.id===d).on=on;saveDest();lockSave()};
+$('#xDest').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.rm){xDirs=xDirs.filter(x=>x.id!==b.dataset.rm);saveDest();renderDest()}
+  else gLogin(true).then(()=>say('Cuenta de Google cambiada.')).catch(err=>say(err.message))};
+$('#xAdd').onclick=async()=>{let h;try{h=await window.showDirectoryPicker({id:'futsalexp',mode:'readwrite'})}catch(e){if(e.name!=='AbortError')say('No se pudo abrir la carpeta: '+e.message);return}
+  let old=null;for(const x of xDirs)if(await x.h.isSameEntry(h))old=x;
+  if(old)old.on=true;else xDirs.push({id:uid(),h,on:true});saveDest();renderDest()};
+$('#expSel').onclick=()=>openSave(selected());
+$('#saveProj').onclick=()=>{const p=cur();openSave(p?p.clips.map(c=>({c,p})):[])};
+$('#xClose').onclick=()=>{if(xBusy){xStop=true;say('Parando…')}else $('#ovExp').hidden=true};
+// devuelve el corte como archivo: el ya guardado o, si no existe, lo corta ahora en memoria
+const clipBase=c=>String(c.n||1).padStart(3,'0')+' '+fname(c.title||cat(c.cat)?.n);
+async function clipBlob(p,c){
+  while((c.st==='cola'||c.st==='cortando')&&!xStop)await new Promise(r=>setTimeout(r,300));
+  const f=await clipFile(p,c);if(f)return {blob:f,ext:(f.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0]};
+  const v=await videoFile(p);if(!v)return null;
+  while(busy&&!xStop)await new Promise(r=>setTimeout(r,300));if(xStop)return null;
+  const {data,ext}=await cutMem(v,c);return {blob:new Blob([data],{type:VMIME[ext]||'video/mp4'}),ext}}
+const VMIME={'.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.mkv':'video/x-matroska','.avi':'video/x-msvideo','.mts':'video/mp2t','.webm':'video/webm'};
+// sin carpeta de trabajo hace falta el vídeo del partido: lo pide y hay que volver a pulsar
+async function needVideo(){if(rootOk)return false;const miss=[...new Set(xList.map(x=>x.p))].filter(p=>!mem[p.id]);if(!miss.length)return false;
+  const p=miss[0];say(`Elige el vídeo del partido «${p.name}».`);const r=await pickVideo();
+  if(r){setVideo(p,r.file,r.handle);if(p.id===S.cur)showVideo();say(miss.length>1?`Vídeo de «${p.name}» listo. Pulsa «Guardar» para elegir el siguiente.`:'Vídeo listo. Vuelve a pulsar «Guardar».')}
+  return true}
+async function canWrite(h,mode){try{return await h.queryPermission({mode})==='granted'||await h.requestPermission({mode})==='granted'}catch(e){return false}}
+/* Cada destino: put(corte, leer) devuelve 'up' (guardado) o 'same' (ya estaba); end(guardados) cierra (informe, zip).
+   Un error con .stop apaga ese destino y los demás siguen. */
+const dirDest=h=>({name:'«'+h.name+'»',
+  async put({c,p},get){const r=await get();const sub=await h.getDirectoryHandle(fname(cat(c.cat)?.n||'Otros'),{create:true});await writeFile(sub,fname(p.name)+' - '+clipBase(c)+r.ext,r.blob);return 'up'},
+  async end(up){if($('#xRep').checked)await writeFile(h,'informe.html',reportHTML(up))}});
+const zipDest=()=>{const files=[];let size=0;return {name:'Archivo .zip',
+  async put({c,p},get){const r=await get();size+=r.blob.size;
+    if(size>1.5e9){files.length=0;throw Object.assign(new Error('Son demasiados cortes para un solo .zip (más de 1,5 GB). Elige menos cortes.'),{stop:true,none:true})}
+    files.push({name:`${fname(p.name)}/Cortes/${fname(cat(c.cat)?.n||'Otros')}/${clipBase(c)}${r.ext}`,data:new Uint8Array(await r.blob.arrayBuffer())});return 'up'},
+  async end(up){const te=new TextEncoder(),ps=[...new Set(up.map(x=>x.p))];
+    if(!rootOk)for(const p of ps)files.push({name:`${fname(p.name)}/proyecto.json`,data:te.encode(projJSON(p))});
+    if($('#xRep').checked)files.push({name:'informe.html',data:te.encode(reportHTML(up))});
+    await saveFile((ps.length===1?fname(ps[0].name):'Cortes futsal')+'.zip',makeZip(files),'application/zip')}}};
+$('#xSave').onclick=async()=>{if(xBusy||!anyDest())return;
+  xBusy=true;xStop=false;lockSave();
+  try{
+    if(await needVideo())return;
+    const dirs2=xDirs.filter(x=>x.on);
+    for(const x of dirs2)if(!await canWrite(x.h,'readwrite')){say(`Falta tu permiso para escribir en «${x.h.name}». Pulsa «Guardar» otra vez y acéptalo, o quítale el tick.`);return}
+    if(xList.some(x=>x.c.arch)){try{arch=arch||await idb.get('arch')}catch(e){}if(arch)await canWrite(arch,'read')}
+    const ds=dirs2.map(x=>dirDest(x.h));
+    if(DRIVE_ID&&D.drive){
+      if(!gOK()&&navigator.userActivation&&!navigator.userActivation.isActive){say('Permisos listos. Pulsa «Guardar» otra vez para entrar en Google.');return}
+      say('Conectando con Google…');await gLogin();ds.unshift(driveDest())}
+    if(D.zip)ds.push(zipDest());
+    await saveTo(ds,xList)}
+  catch(e){say(e.message||String(e))}
+  finally{xBusy=false;renderDest()}};
+async function saveTo(ds,l){
+  for(const d of ds)Object.assign(d,{up:[],same:0,bad:0,dead:'',err:''});
+  let i=0;for(const x of l){i++;if(xStop||ds.every(d=>d.dead))break;
+    let r;const get=async()=>{if(r===undefined)try{r=await clipBlob(x.p,x.c)}catch(e){r=null}
+      if(!r)throw new Error('No se encontró el corte ni el vídeo del partido, o falló al cortar.');return r};
+    for(const d of ds){if(d.dead||xStop)continue;const pre=`Guardando ${i}/${l.length} en ${d.name}`;say(pre+'…');
+      try{const k=await d.put(x,get,f=>say(`${pre} (${Math.round(f*100)} %)…`));d.up.push(x);if(k==='same')d.same++}
+      catch(e){if(xStop)break;if(e.none)d.up=[];if(e.stop)d.dead=e.message;else{d.bad++;d.err=e.message}}}}
+  for(const d of ds)if(d.up.length&&!d.dead&&!xStop){say('Terminando '+d.name+'…');try{await d.end(d.up)}catch(e){d.fin=e.message}}
+  $('#xRes').innerHTML=(xStop?'<p>Parado.</p>':'')+ds.map(d=>{const zipNo=d.name==='Archivo .zip'&&(xStop||d.fin),n=zipNo?0:d.up.length,ok=n===l.length&&!d.fin;
+    return `<p>${ok?'✓':'⚠'} <b>${esc(d.name)}</b>: ${n} de ${l.length} cortes${d.same?` (${d.same} ya estaban)`:''}.${d.dead?' '+esc(d.dead):d.bad?` ${d.bad} con error: ${esc(d.err)}`:''}${d.fin?' No se pudo terminar: '+esc(d.fin):''}${d.link?` <a href="${d.link}" target="_blank" rel="noopener">Abrir en Drive</a>`:''}</p>`}).join('')}
+
+/* ---------- Google Drive: sube directo a la cuenta de quien usa la app ----------
+   Permiso drive.file: la app solo ve lo que ella misma crea. El ID de cliente es público, no es una clave. */
+const DRIVE_ID='';
+const GAPI='https://www.googleapis.com/',GSCOPE=GAPI+'auth/drive.file',GDIR='application/vnd.google-apps.folder';
+let gTok=null,gP=null;const gOK=()=>!!gTok&&gTok.exp-Date.now()>6e5;
+function loadGIS(){return window.google?.accounts?.oauth2?Promise.resolve():gP||(gP=loadScript('https://accounts.google.com/gsi/client').catch(e=>{gP=null;throw e}))}
+async function gLogin(other){
+  if(!other&&gOK())return;
+  await loadGIS().catch(()=>{throw new Error('No se pudo conectar con Google. Revisa la conexión y vuelve a intentarlo.')});
+  await new Promise((res,rej)=>google.accounts.oauth2.initTokenClient({client_id:DRIVE_ID,scope:GSCOPE,
+    callback:r=>{if(r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,GSCOPE))return rej(new Error('No diste permiso para guardar en Drive. No se ha subido nada.'));
+      gTok={t:r.access_token,exp:Date.now()+r.expires_in*1000};res()},
+    error_callback:e=>rej(new Error(e.type==='popup_failed_to_open'?'El navegador bloqueó la ventana de Google. Permite las ventanas emergentes y vuelve a pulsar.':'Se cerró la ventana de Google sin entrar. No se ha subido nada.'))
+  }).requestAccessToken({prompt:other?'select_account':''}))}
+const gErr=(status,body)=>{let r='';try{r=JSON.parse(body).error.errors[0].reason}catch(e){}
+  const m=status===401?'La sesión de Google ha caducado. Pulsa «Guardar» otra vez y sigue por donde iba.':r==='storageQuotaExceeded'?'Tu Google Drive está lleno. Libera espacio o usa otra cuenta.':'';
+  if(status===401)gTok=null;
+  return Object.assign(new Error(m||`Google Drive respondió con un error (${status}${r?' '+r:''}).`),{stop:!!m||r==='accessNotConfigured',retry:!status||status===429||status>=500||/rateLimit/i.test(r)})};
+async function gFetch(path,o={}){let r;try{r=await fetch(GAPI+path,{...o,headers:{Authorization:'Bearer '+gTok?.t,...(o.body?{'Content-Type':'application/json; charset=UTF-8'}:{}),...o.headers}})}catch(e){throw gErr(0,'')}
+  if(!r.ok)throw gErr(r.status,await r.text());return r}
+async function gRetry(fn){for(let i=0;;i++)try{return await fn()}catch(e){if(!e.retry||i>=3||xStop)throw e;await new Promise(r=>setTimeout(r,1000*2**i))}}
+const gq=v=>String(v).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+const gFind=async q=>(await (await gFetch('drive/v3/files?'+new URLSearchParams({q:q+' and trashed=false',fields:'files(id,name,appProperties)',orderBy:'createdTime',pageSize:'1'}))).json()).files[0];
+const gProp=(k,v)=>`appProperties has { key='${k}' and value='${gq(v)}' }`;
+// las carpetas se reconocen por su marca, no por el nombre: se pueden mover o renombrar en Drive
+const gFolder=(name,k,v,parent)=>gRetry(async()=>{const q=gProp(k,v)+(parent?` and '${parent}' in parents`:'');const f=await gFind(`mimeType='${GDIR}' and `+q);if(f)return f.id;
+  return (await (await gFetch('drive/v3/files?fields=id',{method:'POST',body:JSON.stringify({name,mimeType:GDIR,appProperties:{[k]:v},...(parent?{parents:[parent]}:{})})})).json()).id});
+async function gUpload(meta,blob,id,onp){
+  const r=await gFetch('upload/drive/v3/files'+(id?'/'+id:'')+'?uploadType=resumable&fields=id',{method:id?'PATCH':'POST',body:JSON.stringify(meta),headers:{'X-Upload-Content-Type':blob.type||'video/mp4','X-Upload-Content-Length':String(blob.size)}});
+  const url=r.headers.get('Location');if(!url)throw gErr(500,'');
+  return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=e=>{if(xStop)x.abort();else onp?.(e.loaded/e.total)};
+    x.onload=()=>x.status<300?res():rej(gErr(x.status,x.responseText));x.onerror=()=>rej(gErr(0,''));x.onabort=()=>rej(new Error('Parado'));x.send(blob)})}
+const driveDest=()=>{const dir={};let base;return {name:'Google Drive',
+  async put({c,p},get,prog){
+    base=base||await gFolder('Cortes futsal','futsal','raiz');this.link='https://drive.google.com/drive/folders/'+base;
+    const pd=dir[p.id]||(dir[p.id]=await gFolder(fname(p.name),'proyecto',p.id,base));
+    const kd=dir[p.id+c.cat]||(dir[p.id+c.cat]=await gFolder(fname(cat(c.cat)?.n||'Otros'),'jugada',c.cat,pd));
+    const v=[c.s.toFixed(2),c.e.toFixed(2),S.opt.mode].join('_');
+    return gRetry(async()=>{const old=await gFind(gProp('corte',c.id)+` and '${kd}' in parents`);
+      if(old?.appProperties?.v===v){const nm=clipBase(c)+(old.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0];
+        if(nm!==old.name)await gFetch('drive/v3/files/'+old.id,{method:'PATCH',body:JSON.stringify({name:nm})});return 'same'}
+      const r=await get();
+      await gUpload({name:clipBase(c)+r.ext,appProperties:{corte:c.id,v},...(old?{}:{parents:[kd]})},r.blob,old?.id,prog);return 'up'})},
+  // informe como documento de Google editable; uno nuevo cada vez para no pisar lo escrito en el anterior
+  async end(up){if(!$('#xRep').checked)return;const ps=[...new Set(up.map(x=>x.p))],d=new Date();
+    const html=new Blob([reportHTML(up)],{type:'text/html'});await gRetry(()=>gUpload({name:`Informe ${ps.length===1?fname(ps[0].name):'de jugadas'} ${d.toLocaleDateString('sv')} ${d.toTimeString().slice(0,5).replace(':','.')}`,mimeType:'application/vnd.google-apps.document',parents:[ps.length===1?dir[ps[0].id]:base]},html))}}};
 /* ---------- plan B sin carpetas (Safari, Firefox, vista previa): cortar en memoria y bajar un zip ---------- */
 async function cutMem(file,c){const f=await getFF();const ext=(file.name.match(/\.[a-z0-9]+$/i)||['.mp4'])[0].toLowerCase();
   if(mounted!==file){if(mounted){await f.unmount('/in').catch(()=>{})}else await f.createDir('/in').catch(()=>{});
@@ -718,23 +843,7 @@ function makeZip(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
     cen.push(c.buffer,nm);off+=30+nm.length+d.length}
   const cs=cen.reduce((a,b)=>a+b.byteLength,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
   return new Blob([...parts,...cen,e.buffer],{type:'application/zip'})}
-$('#xZip').onclick=async()=>{const l=selected();if(!l.length)return;
-  const miss=[...new Set(l.map(x=>x.p))].filter(p=>!mem[p.id]);
-  if(miss.length){const p=miss[0];$('#expInfo').textContent=`Elige el vídeo del partido «${p.name}» y luego vuelve a pulsar «Descargar cortes (.zip)».`;
-    const r=await pickVideo();if(r){setVideo(p,r.file,r.handle);if(p.id===S.cur)showVideo();$('#expInfo').textContent=miss.length>1?`Vídeo de «${p.name}» listo. Pulsa otra vez para elegir el siguiente.`:'Vídeo listo. Pulsa otra vez «Descargar cortes (.zip)».'}return}
-  const files=[],te=new TextEncoder();let ok=0,bad=0;$('#xZip').disabled=true;
-  try{for(const {c,p} of l){$('#expInfo').textContent=`Cortando… ${ok+bad+1}/${l.length} (no cierres la página)`;
-      try{const {data,ext}=await cutMem(mem[p.id],c);const k=fname(cat(c.cat)?.n||'Otros');
-        files.push({name:`${fname(p.name)}/Cortes/${k}/${String(c.n||1).padStart(3,'0')} ${fname(c.title)}${ext}`,data});ok++}
-      catch(e){bad++}}
-    if(!files.length){$('#expInfo').textContent='No se pudo cortar ningún vídeo.';return}
-    for(const p of [...new Set(l.map(x=>x.p))])files.push({name:`${fname(p.name)}/proyecto.json`,data:te.encode(projJSON(p))});
-    files.push({name:'informe.html',data:te.encode(reportHTML(l))});
-    const nm=(l.length&&new Set(l.map(x=>x.p.id)).size===1?fname(l[0].p.name):'Cortes futsal')+'.zip';
-    await saveFile(nm,makeZip(files),'application/zip');
-    $('#expInfo').textContent=`Hecho: ${ok} cortes en «${nm}» (carpeta Descargas).`+(bad?` ${bad} no se pudieron cortar.`:'')+' Descomprímelo dentro de tu carpeta de OneDrive.'}
-  finally{$('#xZip').disabled=false}};
-function buildScript(win){const l=selected();const enc=S.opt.mode==='enc'?'-c:v libx264 -preset veryfast -crf 20 -c:a aac':'-c copy -avoid_negative_ts make_zero';const L=[];const ds=new Set();
+function buildScript(win){const l=xList;const enc=S.opt.mode==='enc'?'-c:v libx264 -preset veryfast -crf 20 -c:a aac':'-c copy -avoid_negative_ts make_zero';const L=[];const ds=new Set();
   L.push(...(win?['@echo off','chcp 65001 >nul','REM Guarda este .bat junto a los videos y ejecutalo (necesita ffmpeg)','if not exist "Cortes" mkdir "Cortes"']:['#!/bin/sh','# Guarda este .sh junto a los videos: sh cortes.sh (necesita ffmpeg)','mkdir -p "Cortes"']));
   for(const {c,p} of l){const d='Cortes/'+slug(cat(c.cat)?.n);if(!ds.has(d)){ds.add(d);L.push(win?`if not exist "${d.replace('/','\\')}" mkdir "${d.replace('/','\\')}"`:`mkdir -p "${d}"`)}
     const out=`${d}/${slug(p.name)}_${String(c.n||1).padStart(3,'0')}_${slug(c.title)}.mp4`;
@@ -743,7 +852,7 @@ function buildScript(win){const l=selected();const enc=S.opt.mode==='enc'?'-c:v 
 const showScript=(s,name)=>{$('#xOut').hidden=$('#xCopy').hidden=false;$('#xOut').value=s;saveFile(name,s,'text/plain')};
 $('#xBat').onclick=()=>showScript(buildScript(true),'cortes_futsal.bat');
 $('#xSh').onclick=()=>showScript(buildScript(false),'cortes_futsal.sh');
-$('#xCsv').onclick=()=>{const l=selected();const rows=[['proyecto','rival','jugada','titulo','inicio','fin','duracion_s','etiquetas','archivo',...S.rf.map(f=>f.n)],...l.map(({c,p})=>[p.name,p.rival,cat(c.cat)?.n,c.title,fmt(c.s),fmt(c.e),(c.e-c.s).toFixed(1),clipTags(c).join(' | '),c.file||'',...S.rf.map(f=>c.r?.[f.id]??'')])];
+$('#xCsv').onclick=()=>{const l=xList;const rows=[['proyecto','rival','jugada','titulo','inicio','fin','duracion_s','etiquetas','archivo',...S.rf.map(f=>f.n)],...l.map(({c,p})=>[p.name,p.rival,cat(c.cat)?.n,c.title,fmt(c.s),fmt(c.e),(c.e-c.s).toFixed(1),clipTags(c).join(' | '),c.file||'',...S.rf.map(f=>c.r?.[f.id]??'')])];
   saveFile('cortes_futsal.csv','﻿'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n'),'text/csv')};
 $('#xCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#xOut').value);toast('Copiado')}catch(e){$('#xOut').select()}};
 $('#jExp').onclick=()=>saveFile('futsal_cortes_'+new Date().toLocaleDateString('sv')+'.json',JSON.stringify(S,null,1),'application/json');
